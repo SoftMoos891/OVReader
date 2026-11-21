@@ -336,14 +336,18 @@ def collect_once():
                 # uitval-meldingen: eenmalig vastgelegd bij eerste constatering
                 # (INSERT OR IGNORE op alert_id), blijft staan ook nadat de
                 # melding zelf weer inactief wordt.
-                if _is_severe_alert(a["header"], a["description"], a["cause"], a["valid_from"], fetched_at,
-                                    len(a["stop_ids"]), len(a["route_ids"]), a["effect"]):
+                # Gepland werk (tram_disruptions.is_planned, met de echte first_seen) alleen op de dag
+                # zelf, vanaf het begin (uov_bericht.gepland_vandaag); aankondigingen niet.
+                eerst = conn.execute("SELECT first_seen FROM alerts WHERE alert_id=?", (a["alert_id"],)).fetchone()
+                gepland = tram_disruptions.is_planned({**a, "first_seen": eerst[0] if eerst else fetched_at})
+                if (_is_severe_alert(a["header"], a["description"], a["cause"], a["valid_from"], fetched_at,
+                                     len(a["stop_ids"]), len(a["route_ids"]), a["effect"])
+                        and (not gepland or uov_bericht.gepland_vandaag(a, fetched_at))):
                     header, body = a["header"], a["description"]
                     tram = tram_disruptions.is_tram_alert(
                         {**a, "route_ids": ",".join(a["route_ids"]), "stop_ids": ",".join(a["stop_ids"])}, _index)
                     if tram:
                         header, body = tram_disruptions.mark_tram(header, body)
-                    gepland = tram_disruptions.is_planned({**a, "first_seen": fetched_at})
                     kern, description = uov_bericht.titel_en_tekst(a, _index.stops, header, body, tram, fetched_at, gepland)
                     title = f"Melding U-OV: {kern or 'zie details'}"
                     description = (description + " Klik hier voor meer data.").strip()

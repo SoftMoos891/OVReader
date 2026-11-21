@@ -2,7 +2,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from app.uov_bericht import haltenamen, haltes_opsomming, oorzaak, titel_en_tekst
+from app.uov_bericht import gepland_vandaag, haltenamen, haltes_opsomming, oorzaak, start_uit_tekst, titel_en_tekst
 
 AMS = ZoneInfo("Europe/Amsterdam")
 NU = datetime(2026, 11, 21, 12, 10, tzinfo=AMS).timestamp()
@@ -90,3 +90,24 @@ def test_gepland_voorvoegsel():
     assert titel.startswith("Tram, gepland: Geen trams naar de Uithof")
     titel, _ = titel_en_tekst(alert, STOPS, "halte vervalt", "", False, NU)
     assert not titel.startswith("Gepland")
+
+
+def test_start_uit_tekst():
+    assert start_uit_tekst("U-OV: op 23 november geen tram tussen JBZ - Centrumzijde.", NU) == _ts(0, 0, dag=23)
+    assert start_uit_tekst("Lijn 34: halte vervalt van 24 november 20:00 t/m 27 november 05:00", NU) == _ts(20, 0, dag=24)
+    assert start_uit_tekst("Halte vervallen t/m 29 november 19:00", NU) is None
+    assert start_uit_tekst("op 23 en 24 november wordt er gestaakt in het streekvervoer", NU) == _ts(0, 0, dag=23)
+
+
+def test_gepland_alleen_op_de_dag_zelf():
+    jbz = {"header": "U-OV: op 23 november geen tram tussen JBZ - Centrumzijde.", "description": "",
+           "valid_from": _ts(21, 0, dag=20)}
+    assert not gepland_vandaag(jbz, NU)                          # 21 nov: aankondiging, nog niet
+    assert gepland_vandaag(jbz, _ts(5, 0, dag=23))               # op de dag zelf wel
+    assert not gepland_vandaag(jbz, _ts(9, 0, dag=24))           # de dag erna niet meer
+    avond = {"header": "Lijn 34: halte vervalt van 24 november 20:00 t/m 27 november 05:00", "valid_from": _ts(10, 0, dag=20)}
+    assert not gepland_vandaag(avond, _ts(19, 0, dag=24))        # vanaf het begintijdstip
+    assert gepland_vandaag(avond, _ts(20, 30, dag=24))
+    zonder = {"header": "Halte vervallen t/m 29 november 19:00", "valid_from": _ts(6, 0)}
+    assert gepland_vandaag(zonder, NU)                           # geen datum in de tekst: valid_from (vandaag)
+    assert not gepland_vandaag({**zonder, "valid_from": _ts(6, 0, dag=19)}, NU)   # al eerder begonnen

@@ -44,6 +44,48 @@ _NIETSZEGGENDE_OORZAAK = {"", "onbekend", "niet gemeld", "overige oorzaak", "and
 _MAANDEN = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
 
 
+# Begindatum uit de tekst ("op 23 november", "op 23 en 24 november", "van 24 november 20:00"); zelfde
+# regel als START_RE in rssbridge/ovmeldingen.js. U-OV zet als valid_from vaak het begin van de
+# aankondiging, niet van het werk zelf.
+_MAANDEN_NR = {"jan": 1, "januari": 1, "feb": 2, "februari": 2, "mrt": 3, "maart": 3, "apr": 4, "april": 4, "mei": 5,
+               "jun": 6, "juni": 6, "jul": 7, "juli": 7, "aug": 8, "augustus": 8, "sep": 9, "sept": 9, "september": 9,
+               "okt": 10, "oktober": 10, "nov": 11, "november": 11, "dec": 12, "december": 12}
+_START_RE = re.compile(
+    r"\b(?:van(?:af)?|op)\s+(\d{1,2})(?:\s+(?:en|t/m|-)\s+\d{1,2})?\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|"
+    r"november|december|jan|feb|mrt|apr|jun|jul|aug|sept|sep|okt|nov|dec)\b(?:\s+(?:van(?:af)?\s+)?(\d{1,2})[:.](\d{2}))?",
+    re.IGNORECASE)
+
+
+def start_uit_tekst(tekst, nu):
+    """Begintijd (epoch) uit de tekst, het jaar dat het dichtst bij nu ligt; None als er geen staat."""
+    m = _START_RE.search(tekst or "")
+    if not m:
+        return None
+    dag, maand = int(m.group(1)), _MAANDEN_NR[m.group(2).lower()]
+    uur, minuut = (int(m.group(3)), int(m.group(4))) if m.group(3) else (0, 0)
+    jaar = datetime.fromtimestamp(nu, _AMSTERDAM).year
+    beste = None
+    for j in (jaar - 1, jaar, jaar + 1):
+        try:
+            t = datetime(j, maand, dag, uur, minuut, tzinfo=_AMSTERDAM).timestamp()
+        except ValueError:
+            continue
+        if beste is None or abs(t - nu) < abs(beste - nu):
+            beste = t
+    return beste
+
+
+def gepland_vandaag(alert, nu):
+    """Gepland werk komt alleen op de dag zelf in de reader (Danny, 21 nov 2026): vanaf het begin,
+    en alleen als dat begin vandaag is. Begin = datum uit de kop of tekst, anders valid_from.
+    Werk dat al op een eerdere dag begon, komt er dus niet (meer) in."""
+    start = (start_uit_tekst(alert.get("header"), nu) or start_uit_tekst(alert.get("description"), nu)
+             or alert.get("valid_from"))
+    if not start or start > nu:
+        return False
+    return datetime.fromtimestamp(start, _AMSTERDAM).date() == datetime.fromtimestamp(nu, _AMSTERDAM).date()
+
+
 def haltenamen(stop_ids, stops):
     """Verschillende haltenamen in volgorde van de melding (één halte telt per
     richting en per perron apart mee). GTFS schrijft "Plaats, Naam": liggen ze
