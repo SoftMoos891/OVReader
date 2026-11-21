@@ -347,7 +347,9 @@ def collect_once():
                     kern, description = uov_bericht.titel_en_tekst(a, _index.stops, header, body, tram, fetched_at, gepland)
                     title = f"Melding U-OV: {kern or 'zie details'}"
                     description = (description + " Klik hier voor meer data.").strip()
-                    kritiek = _is_extra_dienst_kritiek(a["effect"], len(a["stop_ids"]), a["valid_from"], fetched_at)
+                    # Gepland werk is nooit kritiek (21 nov 2026: werkzaamheden aan de tram met effect
+                    # ADDITIONAL_SERVICE en 527 haltes knipperden rood in de reader).
+                    kritiek = not gepland and _is_extra_dienst_kritiek(a["effect"], len(a["stop_ids"]), a["valid_from"], fetched_at)
                     conn.execute(
                         """INSERT OR IGNORE INTO rss_feed_items
                            (guid, kind, title, description, pub_date, created_at, category)
