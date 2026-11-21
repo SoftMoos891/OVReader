@@ -98,12 +98,14 @@ def _schoon(tekst, tram):
     return tekst
 
 
-def titel_en_tekst(alert, stops, header, body, tram, nu):
+def titel_en_tekst(alert, stops, header, body, tram, nu, gepland=False, met_tijd=True):
     """(kern van de titel, beschrijving) voor de readerfeed.
 
     alert: de melding uit fetch_alerts() (stop_ids als lijst, cause, description,
     valid_from/valid_until); header/body: kop en tekst, al met "Tram: " gemarkeerd
-    als het een trammelding is."""
+    als het een trammelding is; gepland: aangekondigd werk (tram_disruptions.is_planned),
+    dan begint de titel met "Gepland: " zodat een acute storing ertussen opvalt;
+    met_tijd=False: geen "(tot ...)" (voor /verkeer, dat de tijden zelf toont)."""
     namen = haltenamen(alert.get("stop_ids") or [], stops)
     tot, van = alert.get("valid_until"), alert.get("valid_from")
 
@@ -135,8 +137,11 @@ def titel_en_tekst(alert, stops, header, body, tram, nu):
         if o and not _OORZAAK_IN_KOP_RE.search(basis):
             kop += f" door {o.lower()}"
         kop = kop.rstrip(",")
-        if tot and nu < tot <= nu + MAX_EINDTIJD_SECONDEN and not _TIJD_IN_KOP_RE.search(basis):
+        if met_tijd and tot and nu < tot <= nu + MAX_EINDTIJD_SECONDEN and not _TIJD_IN_KOP_RE.search(basis):
             kop += f" (tot {_tijd(tot, nu)})"
+    if gepland and kop:
+        voorvoegsel = "Tram, gepland: " if voorvoegsel else "Gepland: "
+        kop = kop[0].upper() + kop[1:]
     titel = voorvoegsel + kop
 
     # Beschrijving: de velden van U-OV (Oorzaak/Effect/Maatregelen) blijven staan,

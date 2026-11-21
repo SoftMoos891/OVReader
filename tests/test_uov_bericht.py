@@ -79,3 +79,14 @@ def test_eindtijd_andere_dag():
     titel, tekst = titel_en_tekst(alert, STOPS, "Omleiding lijn 8", "", False, NU)
     assert titel == "Omleiding lijn 8 door werkzaamheden (tot 23 nov 05:00)"
     assert tekst == "Geldig 09:00–23 nov 05:00."
+
+
+def test_gepland_voorvoegsel():
+    alert = {"stop_ids": ["4"], "cause": "CONSTRUCTION", "description": "Oorzaak : Werkzaamheden \n",
+             "valid_from": _ts(9, 0, dag=24), "valid_until": _ts(5, 0, dag=29)}
+    titel, _ = titel_en_tekst(alert, STOPS, "halte vervalt", "", False, NU, gepland=True)
+    assert titel.startswith("Gepland: Halte vervalt bij Heidelberglaan")
+    titel, _ = titel_en_tekst(alert, STOPS, "Tram: geen trams naar de Uithof", "", True, NU, gepland=True)
+    assert titel.startswith("Tram, gepland: Geen trams naar de Uithof")
+    titel, _ = titel_en_tekst(alert, STOPS, "halte vervalt", "", False, NU)
+    assert not titel.startswith("Gepland")

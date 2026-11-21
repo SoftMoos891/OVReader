@@ -343,7 +343,8 @@ def collect_once():
                         {**a, "route_ids": ",".join(a["route_ids"]), "stop_ids": ",".join(a["stop_ids"])}, _index)
                     if tram:
                         header, body = tram_disruptions.mark_tram(header, body)
-                    kern, description = uov_bericht.titel_en_tekst(a, _index.stops, header, body, tram, fetched_at)
+                    gepland = tram_disruptions.is_planned({**a, "first_seen": fetched_at})
+                    kern, description = uov_bericht.titel_en_tekst(a, _index.stops, header, body, tram, fetched_at, gepland)
                     title = f"Melding U-OV: {kern or 'zie details'}"
                     description = (description + " Klik hier voor meer data.").strip()
                     kritiek = _is_extra_dienst_kritiek(a["effect"], len(a["stop_ids"]), a["valid_from"], fetched_at)

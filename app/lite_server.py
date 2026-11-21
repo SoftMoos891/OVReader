@@ -26,7 +26,7 @@ from pathlib import Path
 
 from flask import Flask, Response, jsonify, redirect, render_template, request
 
-from . import db, trendalarm
+from . import db, trendalarm, tram_disruptions, uov_bericht
 from .collector import FETCH_INTERVAL_SECONDS
 from .concession_mapping import TRANSDEV_TRAM
 from .road_situations import DEMONSTRATION_CAUSE, NEGLIGIBLE_SEVERITY, SEVERE_ROAD_TYPES, road_where
@@ -78,6 +78,7 @@ class _LiteRouteIndex:
     def __init__(self):
         self.routes = {}
         self.stops = {}
+        self.tram_stop_ids = set()
         self.reload()
 
     def reload(self):
@@ -85,6 +86,13 @@ class _LiteRouteIndex:
         self.routes = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         stops_path = DATA_DIR / "utrecht_stops.json"
         self.stops = json.loads(stops_path.read_text(encoding="utf-8")) if stops_path.exists() else {}
+        # Voor tram_disruptions.is_tram_alert() (opgeschoonde kop in /lite/api/alerts).
+        tram_path = DATA_DIR / "utrecht_tram_stops.json"
+        self.tram_stop_ids = set(json.loads(tram_path.read_text(encoding="utf-8"))) if tram_path.exists() else set()
+
+    def tram_route_ids(self):
+        """Zelfde als gtfs_rt.UtrechtIndex.tram_route_ids()."""
+        return {rid for rid, r in self.routes.items() if r.get("operator") == TRANSDEV_TRAM}
 
     def is_bus_route(self, route_id):
         """Zelfde definitie als gtfs_rt.UtrechtIndex.is_bus_route(): telt niet
@@ -481,10 +489,25 @@ def lite_api_alerts():
     finally:
         conn.close()
     alerts = []
+    nu = time.time()
     for r in rows:
         route_ids = [rid for rid in (r["route_ids"] or "").split(",") if rid]
         stop_ids = [sid for sid in (r["stop_ids"] or "").split(",") if sid]
+        # kop_schoon: dezelfde opschoning als de readerfeed (app/uov_bericht.py), maar
+        # zonder "Gepland:" en "(tot ...)": /verkeer toont die zelf. haltes_uniek:
+        # verschillende namen (de ID's zijn er per richting en perron).
+        try:
+            tram = tram_disruptions.is_tram_alert(r, _index)
+            kop, tekst = r["header"], r["description"]
+            if tram:
+                kop, tekst = tram_disruptions.mark_tram(kop, tekst)
+            kop_schoon, _ = uov_bericht.titel_en_tekst(
+                {**dict(r), "stop_ids": stop_ids}, _index.stops, kop, tekst, tram, nu, met_tijd=False)
+        except Exception:
+            kop_schoon = r["header"]
         alerts.append({
+            "kop_schoon": kop_schoon or r["header"],
+            "haltes_uniek": uov_bericht.haltenamen(stop_ids, _index.stops),
             "alert_id": r["alert_id"],
             "header": r["header"],
             "description": r["description"],
