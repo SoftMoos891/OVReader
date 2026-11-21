@@ -52,6 +52,17 @@ def test_tramhalte_maakt_melding_een_trammelding():
     assert td.is_tram_alert(row, index)
 
 
+def test_busmelding_met_een_paar_tramperrons_telt_niet():
+    """'Bushalte tijdelijk vervallen' rond de Uithof: 14 bushaltes en 2 tramperrons."""
+    index = FakeIndex(tram_stop_ids={"T1", "T2"})
+    row = alert(stop_ids=",".join(["T1", "T2"] + [f"B{i}" for i in range(14)]),
+                header="Bushalte tijdelijk vervallen. Plan uw reis via de reisplanner!")
+    assert not td.is_tram_alert(row, index)
+    # Noemt de tekst de tram wel, dan blijft het een trammelding.
+    row["header"] = "Tram en bus rijden om, haltes vervallen."
+    assert td.is_tram_alert(row, index)
+
+
 def test_tramroute_maakt_melding_een_trammelding():
     row = alert(route_ids="T20")
     assert td.is_tram_alert(row, FakeIndex())

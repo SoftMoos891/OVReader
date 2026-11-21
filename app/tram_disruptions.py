@@ -111,8 +111,8 @@ def is_tram_alert(row, index):
     De feed zelf zegt het niet: van de trammeldingen in de historie had er
     géén enkele een route_id ingevuld. Wat ze wél hebben is een lijst betrokken
     haltes, en tramhaltes zijn exclusief -- geen van de 62 haltes van lijn
-    20/21/22 wordt ook door een bus bediend. Dat maakt een halte-overlap een
-    harde match, en die dekt ruim tweederde van de gevallen, inclusief de
+    20/21/22 wordt ook door een bus bediend. Bestaat minstens de helft van de
+    haltes uit tramhaltes, dan is dat een harde match, en die dekt ruim tweederde van de gevallen, inclusief de
     generieke teksten ("vanwege een storing is de dienstregeling tijdelijk
     verstoord") waar geen enkel woord verraadt dat het om de tram gaat.
 
@@ -126,7 +126,13 @@ def is_tram_alert(row, index):
     route_ids = _split_ids(row["route_ids"])
     if route_ids & tram_routes:
         return True
-    if _split_ids(row["stop_ids"]) & index.tram_stop_ids:
+    # Minstens de helft van de haltes moet een tramhalte zijn: een busmelding
+    # rond de Uithof of CS noemt vaak ook een paar tramperrons (Heidelberglaan,
+    # "Bushalte tijdelijk vervallen", 2 van de 16 haltes), en een staking of
+    # evenement raakt honderden haltes waarvan een handvol tram. Is het een
+    # minderheid, dan beslist de tekst.
+    stop_ids = _split_ids(row["stop_ids"])
+    if stop_ids and len(stop_ids & index.tram_stop_ids) * 2 >= len(stop_ids):
         return True
 
     header = row["header"] or ""
