@@ -16,9 +16,27 @@ MAANDEN = {
     "dec": 12, "december": 12,
 }
 _MAAND_RE = "|".join(sorted(MAANDEN, key=len, reverse=True))
-_DATUM_WOORD = re.compile(rf"\b(\d{{1,2}})\s+({_MAAND_RE})\b\.?", re.IGNORECASE)
+# Ook een opsomming of reeks vóór de maand: "23 en 24 november", "23, 24 en 25 nov",
+# "23 t/m 25 november", "23-24 november". Groep 1 = alle dagen, groep 2 = maand.
+_SCHEIDER = r"\s*(?:,|\ben\b|t/m|tot\s+en\s+met|-|\u2013)\s*"
+_DATUM_WOORD = re.compile(rf"\b(\d{{1,2}}(?:{_SCHEIDER}\d{{1,2}})*)\s+({_MAAND_RE})\b\.?", re.IGNORECASE)
+_REEKS = re.compile(r"t/m|tot\s+en\s+met|-|\u2013", re.IGNORECASE)
+
+
+def _dagen(groep):
+    """'23 en 24' -> [23, 24]; '23 t/m 25' -> [23, 24, 25]."""
+    getallen = [int(x) for x in re.findall(r"\d{1,2}", groep)]
+    stukken = re.split(r"(\d{1,2})", groep)   # ['', '23', ' t/m ', '25', '']
+    dagen = getallen[:1]
+    for i, (scheider, dag) in enumerate(zip(stukken[2::2], getallen[1:])):
+        vorige = dagen[-1]
+        if _REEKS.search(scheider) and vorige < dag <= vorige + 31:
+            dagen.extend(range(vorige + 1, dag + 1))
+        else:
+            dagen.append(dag)
+    return dagen
 _DATUM_CIJFER = re.compile(r"\b(\d{1,2})/(\d{1,2})\b(?!/)")
-_STAKING = re.compile(r"stak(ing|en|t)\b", re.IGNORECASE)
+_STAKING = re.compile(r"stak(ing|en|t)\b|(ge)?staakt\b", re.IGNORECASE)
 # Alleen stakingen die bus/tram raken (niet bv. alleen NS).
 _OV = re.compile(r"bus|tram|streekvervoer|\bov\b|\bov-", re.IGNORECASE)
 _AFGEBLAZEN = re.compile(r"gaat\s+niet\s+door|afgelast|ingetrokken|geannuleerd|opgeschort|toch\s+niet", re.IGNORECASE)
@@ -28,7 +46,7 @@ def _datums(tekst, gezien):
     """Datums (date) uit de tekst; het jaar volgt uit het moment van de melding
     (een melding in december over "5 januari" gaat over het volgende jaar)."""
     gevonden = []
-    for dag, maand in [(int(d), MAANDEN[m.lower()]) for d, m in _DATUM_WOORD.findall(tekst)] + \
+    for dag, maand in [(dag, MAANDEN[m.lower()]) for d, m in _DATUM_WOORD.findall(tekst) for dag in _dagen(d)] + \
                       [(int(d), int(m)) for d, m in _DATUM_CIJFER.findall(tekst)]:
         for jaar in (gezien.year, gezien.year + 1):
             try:
