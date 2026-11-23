@@ -12,7 +12,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from . import db, tram_disruptions, uov_bericht
 from .gtfs_rt import (
     UtrechtIndex, fetch_vehicle_positions, fetch_trip_updates_feed,
-    parse_trip_delays, parse_cancellations, fetch_alerts,
+    parse_trip_delays, parse_cancellations, fetch_alerts, DRT_SHORT_NAMES,
     count_unresolved_cancellations_by_prefix,
 )
 from .knmi_warnings import format_active_from
@@ -515,11 +515,9 @@ def rollup_completed_days():
         print(f"[collector] dag-rollup klaar (tot {day_end})")
 
 
-# Lijnnummers voor vraagafhankelijk vervoer (U-flex bij Transdev, A/B/M bij
-# Keolis): hun statische trip_id's zijn honderden theoretische boekingsslots
-# per dag, geen vaste dienstregeling, en horen niet mee in een gepland-vs-
-# gezien-vergelijking. Zie schedule_gap_daily in app/db.py.
-_DRT_SHORT_NAMES = {"Flex", "A", "B", "M"}
+# Vraagafhankelijk vervoer (U-flex): geen vaste dienstregeling, dus niet in
+# een gepland-vs-gezien-vergelijking. Zie schedule_gap_daily in app/db.py.
+_DRT_SHORT_NAMES = DRT_SHORT_NAMES
 
 
 def _service_active_on(calendar_entry, date_str, weekday):

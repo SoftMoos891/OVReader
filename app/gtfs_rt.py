@@ -354,9 +354,21 @@ def parse_trip_delays(feed, index: UtrechtIndex, extensions=None):
     return results
 
 
+# Lijnnummers voor vraagafhankelijk vervoer (U-flex bij Transdev, A/B/M bij
+# Keolis). Hun statische trip_id's zijn theoretische boekingsslots: een slot
+# zonder reservering meldt de feed als CANCELED. Dat is geen uitval, dus deze
+# lijnen tellen niet mee in de uitval en niet in gepland-vs-gezien.
+DRT_SHORT_NAMES = {"Flex", "A", "B", "M"}
+
+
+def is_drt_route(index, route_id):
+    return (index.routes.get(route_id) or {}).get("short_name") in DRT_SHORT_NAMES
+
+
 def parse_cancellations(feed, index: UtrechtIndex, extensions=None):
     """Geeft lijst van dicts terug met ritten die als vervallen (CANCELED)
-    gemeld zijn in de trip-updates feed, binnen de provincie Utrecht."""
+    gemeld zijn in de trip-updates feed, binnen de provincie Utrecht.
+    Vraagafhankelijke lijnen (U-flex) vallen af, zie DRT_SHORT_NAMES."""
     extensions = extensions or {}
     results = []
     for entity in feed.entity:
@@ -370,7 +382,7 @@ def parse_cancellations(feed, index: UtrechtIndex, extensions=None):
         resolved_route = index.route_id_for(
             trip_id, route_id, extensions.get(entity.id, {}).get("realtime_trip_id")
         )
-        if not resolved_route:
+        if not resolved_route or is_drt_route(index, resolved_route):
             continue
         service_date = None
         if trip.start_date and len(trip.start_date) == 8:
