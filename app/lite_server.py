@@ -49,7 +49,7 @@ LITE_BASE_URL = "https://ovreader.dvznet.nl/lite"
 VERKEER_URL = "https://reader.dvznet.nl/verkeer"
 
 # Zelfde definitie als app/server.py's /api/health.
-VEHICLE_FRESHNESS_SECONDS = 180  # ruim twee collectorrondes van 70 s
+VEHICLE_FRESHNESS_SECONDS = 300  # ruim twee collectorrondes van 120 s
 CANCELLATION_STALE_AFTER_SECONDS = 26 * 3600  # ruim over 24u: uitval komt sporadisch binnen, geen 30s-heartbeat
 RAIL_ALERTS_STALE_AFTER_SECONDS = 600  # zelfde marge als in app/server.py (job draait elke 2 min)
 ROAD_SITUATIONS_STALE_AFTER_SECONDS = 1200  # zelfde marge als in app/server.py (job draait elke 5 min)

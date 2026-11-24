@@ -31,9 +31,9 @@ from .road_situations import (
     road_where,
 )
 
-# OVapi weigert een verzoek binnen 60 s na het vorige van hetzelfde adres (429 Too Many Requests);
-# met precies 60 s viel elke tweede ronde net binnen die grens.
-FETCH_INTERVAL_SECONDS = 70
+# OVapi laat per adres hooguit ongeveer één ronde per twee minuten door; bij 30, 60 en 70 s
+# kreeg elke tweede ronde 429 Too Many Requests.
+FETCH_INTERVAL_SECONDS = 120
 # Na een (her)start wacht de eerste OVapi-ronde zo lang (2 okt 2026). Eerst haalde
 # de nieuwe collector meteen alles op, vlak na de laatste ronde van de oude, en
 # een halve minuut later de eerste vaste ronde: OVapi gaf dan 429 Too Many Requests
@@ -50,14 +50,14 @@ COLLECT_STARTUP_DELAY_SECONDS = FETCH_INTERVAL_SECONDS + 5
 RETENTION_DAYS = 7
 # Hoe lang trip_delays als RUWE (per-halte/per-fetch) rijen bewaard blijft.
 # Apart van RETENTION_DAYS hierboven, want dit is verreweg de duurste tabel:
-# ~5.800 rijen per cyclus van 30s is ~16,7 miljoen rijen per dag.
+# ~5.800 rijen per collectorronde (FETCH_INTERVAL_SECONDS).
 #
 # Was gelijk aan RETENTION_DAYS (7 dagen, ~117 mln rijen). Verlaagd naar 2
 # omdat vrijwel niets die diepte nodig heeft: de trend- en piekgrafieken
 # lezen ruwe data uitsluitend voor VANDAAG en halen al het oudere uit
 # route_stats_daily/route_stats_period_daily, en de live-weergaven kijken
 # hooguit 20 minuten terug (LIVE_DELAY_FRESHNESS_SECONDS in timetable.py)
-# of 90 seconden (VEHICLE_FRESHNESS_SECONDS in server.py). Kost:
+# of VEHICLE_FRESHNESS_SECONDS (server.py). Kost:
 # individuele-rit-drilldown (/api/stats/trips) werkt alleen nog binnen dit
 # kortere venster.
 #

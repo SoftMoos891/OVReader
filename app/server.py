@@ -115,7 +115,7 @@ _bus_types = (
 
 ON_TIME_MAX_DELAY = 180  # seconden; conform gangbare NL OV-definitie van "op tijd"
 ON_TIME_MIN_DELAY = -120  # meer dan 2 min te vroeg telt niet meer als "op tijd" (Dienstregeling)
-VEHICLE_FRESHNESS_SECONDS = 180  # ruim twee collectorrondes van 70 s
+VEHICLE_FRESHNESS_SECONDS = 300  # ruim twee collectorrondes van 120 s
 # Cache-TTL voor de zware aggregatie-endpoints (/api/stats, /api/stats/trend,
 # /api/stats/peak, /api/records): groeperen over tientallen miljoenen rijen
 # trip_delays en kosten daardoor seconden tot tientallen seconden per call.
