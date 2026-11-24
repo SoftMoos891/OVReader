@@ -31,7 +31,8 @@ from .road_situations import (
     road_where,
 )
 
-FETCH_INTERVAL_SECONDS = 30
+# OVapi weigert vaker dan ongeveer eens per minuut per adres (429 Too Many Requests).
+FETCH_INTERVAL_SECONDS = 60
 # Na een (her)start wacht de eerste OVapi-ronde zo lang (2 okt 2026). Eerst haalde
 # de nieuwe collector meteen alles op, vlak na de laatste ronde van de oude, en
 # een halve minuut later de eerste vaste ronde: OVapi gaf dan 429 Too Many Requests
