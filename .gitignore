@@ -27,3 +27,4 @@ data/backups/
 # build_static_index.py verwacht 'm zonder auto-download.
 .dev-venv/
 .ssh/
+data/dienstregeling_wissel.json

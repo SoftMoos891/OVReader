@@ -25,7 +25,7 @@ from pathlib import Path
 
 import requests
 
-from . import db
+from . import db, dienstregeling_wissel
 from .concession_mapping import classify_operator, UNKNOWN
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -578,6 +578,14 @@ def main():
         f"{OUT_CALENDAR.name}, {OUT_TRIP_META.name}, {OUT_STOP_TIMES.name}, "
         f"{OUT_SHAPES.name}, {OUT_REALTIME_TRIPS.name}, {OUT_TRAM_STOPS.name}"
     )
+
+    # Los van de rest: een fout in de vergelijking mag de herbouw niet breken.
+    try:
+        dienstregeling_wissel.bijwerken_na_herbouw(
+            routes, trip_meta, calendar, stop_info, stop_times_by_stop, feed_info, log=log
+        )
+    except Exception as e:  # noqa: BLE001
+        log(f"Dienstregelingwissel: vergelijking mislukt ({e!r}) -- herbouw gaat door.")
 
     db.init_db()
     conn = db.get_conn()

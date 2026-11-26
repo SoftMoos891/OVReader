@@ -291,7 +291,9 @@ function renderScheduleBanner() {
     el.textContent = todayIso < DIENSTREGELING_WISSEL
       ? `Nieuwe dienstregeling vanaf ${fmtDateShort(DIENSTREGELING_WISSEL)}`
       : `Nieuwe dienstregeling sinds ${fmtDateShort(DIENSTREGELING_WISSEL)}`;
-    el.title = `Dienstregeling 2027 gaat in op ${DIENSTREGELING_WISSEL_LABEL}. Rond die dag kunnen uitval en "gepland maar niet gezien" een paar dagen afwijken: ritnummers veranderen en de vergelijking met normaal schuift.`;
+    el.title = `Dienstregeling 2027 gaat in op ${DIENSTREGELING_WISSEL_LABEL}. Rond die dag kunnen uitval en "gepland maar niet gezien" een paar dagen afwijken: ritnummers veranderen en de vergelijking met normaal schuift. Klik voor wat er per lijn verandert.`;
+    el.style.cursor = 'pointer';
+    el.onclick = () => { location.href = '/dienstregeling'; };
   } else {
     // Voorbij: geen pill meer (de arcering in de dag-grafieken blijft).
     el.style.display = 'none';

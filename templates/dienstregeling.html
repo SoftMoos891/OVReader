@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="nl" data-dvz-label="ovreader">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}?v=3">
+<title>Nieuwe dienstregeling — busvervoer Utrecht</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}?v={{ css_versie }}">
+<script>
+  if (localStorage.getItem('ovreader_dark') === 'true') document.documentElement.classList.add('dark');
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); transition: background .15s, color .15s; }
+  header { padding: 12px 20px; display: flex;
+           align-items: center; gap: 14px; flex-wrap: wrap;
+           background: var(--panel); box-shadow: var(--shadow-sm); position: relative; z-index: 10; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header a.back { margin-left: auto; color: var(--accent); font-size: 13px; text-decoration: none; }
+  main { padding: 20px; max-width: 1000px; margin: 0 auto; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+           padding: 18px; margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 14px; font-weight: 700; }
+  .empty { color: var(--muted); font-size: 13px; font-style: italic; padding: 10px 0; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 12px; line-height: 1.5; }
+  .tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tegel { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tegel .lbl { color: var(--muted); font-size: 12px; }
+  .tegel .waarde { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tegel .klein { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  button.tegel { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  button.tegel:hover { border-color: var(--accent); }
+  .plus { color: var(--good); }
+  .min { color: var(--bad); }
+  .filters { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .filters input[type=text] { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+        border-radius: 8px; padding: 7px 12px; font-size: 14px; min-width: 0; flex: 1 1 220px; }
+  .filters label { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .groep { margin-bottom: 22px; }
+  .groep h3 { font-size: 15px; margin: 0 0 10px; display: flex; gap: 8px; align-items: baseline; }
+  .groep h3 .aantal { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .lijn { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .lijn-kop { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .lijn-naam { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+  .lijn-naam .was { color: var(--muted); font-weight: 400; text-decoration: line-through; margin-right: 6px; }
+  .lijn-sub { color: var(--muted); font-size: 12px; }
+  .line-badge { display: inline-block; padding: 1px 9px; border-radius: 20px; font-size: 12px; font-weight: 700;
+                border: 1px solid rgba(128,128,128,.3); min-width: 34px; text-align: center; }
+  .ritten { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 13px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .ritten span b { font-weight: 600; }
+  .ritten .dag { color: var(--muted); }
+  .vertrek { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .haltes { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .halte { font-size: 12px; padding: 2px 9px; border-radius: 20px; }
+  .halte.erbij { background: var(--good-bg); color: var(--good); }
+  .halte.weg { background: var(--bad-bg); color: var(--bad); text-decoration: line-through; }
+  details.ongewijzigd summary { cursor: pointer; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+  .rij-gelijk { display: flex; gap: 10px; align-items: center; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  @media (max-width: 600px) {
+    main { padding: 12px; }
+    .panel { padding: 14px; }
+    header { padding: 10px 12px; gap: 10px; }
+    header .lbl { display: none; }
+  }
+</style>
+  <script src="/dvz-logo.js?v=1" defer></script>
+</head>
+<body>
+<header>
+  <a href="/" class="dvz-logo-badge" title="DVZ Reader">dvz</a>
+  <div class="kop-titel"><h1>🗓️ Nieuwe dienstregeling</h1><span class="sub" id="kopSub">Wat verandert er per lijn — U-OV bus en tram</span></div>
+  <a class="back" href="/">&larr;<span class="lbl"> Live overzicht</span></a>
+  <a class="status-btn" href="/logout" title="Uitloggen">Log uit</a>
+  <button class="theme-toggle-btn" onclick="toggleDarkMode()" title="Donkere modus">🌓</button>
+</header>
+
+<main>
+  <div class="panel" id="samenvatting">
+    <h2>Samenvatting</h2>
+    <div id="tegels"><div class="empty">Laden...</div></div>
+    <div class="note" id="uitleg"></div>
+  </div>
+
+  <div class="panel" id="lijnenPanel" style="display:none;">
+    <div class="filters">
+      <input type="text" id="zoek" placeholder="Zoek lijn, plaats of halte" autocomplete="off">
+      <label><input type="checkbox" id="metFlex"> U-flex tonen</label>
+    </div>
+    <div id="lijnen"></div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  Copyright (c) 2026 DVZNET - Alle rechten voorbehouden &bull; Brondata door OVapi/NDOV Loket (GTFS)
+</footer>
+
+<script>
+function toggleDarkMode() {
+  document.documentElement.classList.toggle('dark');
+  localStorage.setItem('ovreader_dark', document.documentElement.classList.contains('dark'));
+  location.reload();
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DAGNAAM = { werkdag: 'Werkdag', zaterdag: 'Zaterdag', zondag: 'Zondag' };
+const GROEPEN = [
+  ['nieuw', '🆕 Nieuwe lijnen'],
+  ['vervallen', '❌ Vervallen lijnen'],
+  ['route', '🔀 Andere route of haltes'],
+  ['meer', '➕ Meer ritten'],
+  ['minder', '➖ Minder ritten'],
+];
+let DATA = null;
+
+function fmtDag(iso, metJaar) {
+  return new Date(iso + 'T12:00:00').toLocaleDateString('nl-NL',
+    { weekday: 'long', day: 'numeric', month: 'long', ...(metJaar ? { year: 'numeric' } : {}) });
+}
+function verschil(oud, nieuw) {
+  const d = nieuw - oud;
+  if (!d) return '';
+  return ` <span class="${d > 0 ? 'plus' : 'min'}">(${d > 0 ? '+' : ''}${d})</span>`;
+}
+function procent(oud, nieuw) {
+  if (!oud) return '';
+  const p = (nieuw - oud) / oud * 100;
+  return `<span class="${p >= 0 ? 'plus' : 'min'}">${p >= 0 ? '+' : ''}${p.toFixed(1).replace('.', ',')}%</span>`;
+}
+function badge(l) {
+  const bg = l.kleur ? '#' + l.kleur : 'var(--panel2)';
+  const fg = l.tekstkleur ? '#' + l.tekstkleur : 'var(--text)';
+  return `<span class="line-badge" style="background:${esc(bg)};color:${esc(fg)}">${esc(l.lijn)}</span>`;
+}
+function lijnNaam(l) {
+  const oud = l.naam_oud.join(' / '), nieuw = l.naam_nieuw.join(' / ');
+  if (oud && nieuw && oud !== nieuw) return `<span class="was">${esc(oud)}</span>${esc(nieuw)}`;
+  return esc(nieuw || oud);
+}
+
+function lijnHtml(l) {
+  const dagen = Object.keys(DATA.dagen);
+  const ritten = dagen
+    .filter(d => l.ritten[d].oud || l.ritten[d].nieuw)
+    .map(d => {
+      const r = l.ritten[d];
+      const tekst = l.status === 'nieuw' ? `<b>${r.nieuw}</b>`
+        : l.status === 'vervallen' ? `<b>${r.oud}</b>`
+        : r.oud === r.nieuw ? `<b>${r.nieuw}</b>`
+        : `${r.oud} → <b>${r.nieuw}</b>${verschil(r.oud, r.nieuw)}`;
+      return `<span><span class="dag">${DAGNAAM[d]}:</span> ${tekst}</span>`;
+    }).join('');
+  const vertrek = dagen.map(d => {
+    const o = l.vertrek[d].oud, n = l.vertrek[d].nieuw;
+    if (!o[0] || !n[0] || (o[0] === n[0] && o[1] === n[1])) return '';
+    return `${DAGNAAM[d]}: ${o[0]}–${o[1]} → ${n[0]}–${n[1]}`;
+  }).filter(Boolean);
+  const haltes = [
+    ...l.haltes_erbij.map(h => `<span class="halte erbij" title="Nieuwe halte op deze lijn">+ ${esc(h)}</span>`),
+    ...l.haltes_weg.map(h => `<span class="halte weg" title="Niet meer op deze lijn">${esc(h)}</span>`),
+  ].join('');
+  const vervoerder = l.vervoerder && l.vervoerder !== 'Onbekend' ? l.vervoerder : null;
+  const sub = [l.soort === 'tram' ? 'tram' : null, l.flex ? 'op afroep' : null, vervoerder]
+    .filter(Boolean).join(' · ');
+  return `<div class="lijn" data-zoek="${esc([l.lijn, ...l.naam_oud, ...l.naam_nieuw, ...l.haltes_erbij, ...l.haltes_weg].join(' ').toLowerCase())}">
+    <div class="lijn-kop">${badge(l)}<span class="lijn-naam">${lijnNaam(l)}</span>${sub ? `<span class="lijn-sub">${esc(sub)}</span>` : ''}</div>
+    ${ritten ? `<div class="ritten">${l.flex ? '<span class="dag">tijdvakken</span>' : ''}${ritten}</div>` : ''}
+    ${vertrek.length ? `<div class="vertrek">Eerste–laatste vertrek: ${vertrek.join(' · ')}</div>` : ''}
+    ${haltes ? `<div class="haltes">${haltes}</div>` : ''}
+  </div>`;
+}
+
+function tekenSamenvatting() {
+  const t = DATA.totaal;
+  const tel = s => DATA.lijnen.filter(l => !l.flex && l.status === s).length;
+  const dagTegels = Object.keys(DATA.dagen).map(d => `
+    <div class="tegel"><div class="lbl">Busritten op een ${d === 'werkdag' ? 'werkdag' : d}</div>
+      <div class="waarde">${t[d].nieuw.toLocaleString('nl-NL')}</div>
+      <div class="klein">was ${t[d].oud.toLocaleString('nl-NL')} · ${procent(t[d].oud, t[d].nieuw)}</div></div>`).join('');
+  const statusTegels = GROEPEN.filter(([s]) => tel(s) > 0).map(([s, titel]) => `
+    <button class="tegel" type="button" onclick="naarGroep('${s}')"><div class="lbl">${titel.replace(/^\S+\s/, '')}</div>
+      <div class="waarde">${tel(s)}</div></button>`).join('');
+  document.getElementById('tegels').innerHTML = `<div class="tegels">${dagTegels}
+    <div class="tegel"><div class="lbl">Lijnen</div><div class="waarde">${DATA.lijnen_aantal.nieuw}</div>
+      <div class="klein">was ${DATA.lijnen_aantal.oud}</div></div>${statusTegels}</div>`;
+
+  const dg = DATA.dagen;
+  document.getElementById('kopSub').textContent =
+    `Wat verandert er per lijn vanaf ${fmtDag(DATA.wissel, true)} — U-OV bus en tram`;
+  document.getElementById('uitleg').innerHTML =
+    `Vergeleken: ${Object.keys(dg).map(d => `${fmtDag(dg[d].oud)} met ${fmtDag(dg[d].nieuw)}`).join('; ')}. `
+    + 'Een tijdelijke omleiding of extra rit op één van die dagen telt dus mee. '
+    + 'Perronwissels (bijvoorbeeld C1 → D4) tellen niet als andere route. '
+    + 'U-flex rijdt op afroep: die tijdvakken tellen niet mee in de busritten en staan standaard verborgen. '
+    + `Berekend ${new Date(DATA.berekend * 1000).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+    + (DATA.feed_version ? ` uit dienstregelingversie ${esc(DATA.feed_version)}.` : '.');
+}
+
+function tekenLijnen() {
+  const zoek = document.getElementById('zoek').value.trim().toLowerCase();
+  const metFlex = document.getElementById('metFlex').checked;
+  const zichtbaar = DATA.lijnen.filter(l => metFlex || !l.flex);
+  let html = '';
+  for (const [s, titel] of GROEPEN) {
+    const lijst = zichtbaar.filter(l => l.status === s);
+    if (!lijst.length) continue;
+    html += `<div class="groep" id="groep-${s}"><h3>${titel} <span class="aantal">${lijst.length}</span></h3>${lijst.map(lijnHtml).join('')}</div>`;
+  }
+  const gelijk = zichtbaar.filter(l => l.status === 'gelijk');
+  if (gelijk.length) {
+    html += `<details class="ongewijzigd" id="groep-gelijk"><summary>✔️ Ongewijzigd (${gelijk.length})</summary>
+      ${gelijk.map(l => `<div class="rij-gelijk lijn" data-zoek="${esc([l.lijn, ...l.naam_nieuw].join(' ').toLowerCase())}">${badge(l)}<span>${esc(l.naam_nieuw.join(' / '))}</span></div>`).join('')}
+    </details>`;
+  }
+  const el = document.getElementById('lijnen');
+  el.innerHTML = html || '<div class="empty">Geen verschillen gevonden.</div>';
+  if (zoek) {
+    el.querySelectorAll('.lijn').forEach(k => { k.style.display = k.dataset.zoek.includes(zoek) ? '' : 'none'; });
+    el.querySelectorAll('.groep').forEach(g => {
+      const n = [...g.querySelectorAll('.lijn')].filter(k => k.style.display !== 'none').length;
+      g.style.display = n ? '' : 'none';
+    });
+    const det = el.querySelector('details.ongewijzigd');
+    if (det) det.open = [...det.querySelectorAll('.lijn')].some(k => k.style.display !== 'none');
+  }
+}
+
+function naarGroep(s) {
+  const g = document.getElementById('groep-' + s);
+  if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function laad() {
+  try {
+    const res = await fetch('/api/dienstregeling-wissel');
+    const data = await res.json();
+    if (!data.beschikbaar) {
+      document.getElementById('tegels').innerHTML =
+        '<div class="empty">Nog geen vergelijking beschikbaar. Die wordt gemaakt zodra de nieuwe dienstregeling in de gegevens van OVapi staat.</div>';
+      return;
+    }
+    DATA = data;
+    tekenSamenvatting();
+    document.getElementById('lijnenPanel').style.display = '';
+    tekenLijnen();
+  } catch (e) {
+    document.getElementById('tegels').innerHTML = '<div class="empty">Kan de vergelijking niet ophalen.</div>';
+  }
+}
+
+document.getElementById('zoek').addEventListener('input', tekenLijnen);
+document.getElementById('metFlex').addEventListener('change', tekenLijnen);
+laad();
+</script>
+</body>
+</html>

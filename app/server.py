@@ -17,7 +17,7 @@ from flask import (
     session, url_for,
 )
 
-from . import db, records, tram_disruptions
+from . import db, dienstregeling_wissel, records, tram_disruptions
 from .service_events import events_in_range, excluded_operator_dates
 from .collector import DELAY_RETENTION_DAYS, FETCH_INTERVAL_SECONDS, RETENTION_DAYS
 from .gtfs_rt import UtrechtIndex
@@ -1193,6 +1193,22 @@ def trends_page():
 @app.route("/busnummers")
 def busnummers_page():
     return render_template("busnummers.html")
+
+
+@app.route("/dienstregeling")
+def dienstregeling_page():
+    return render_template("dienstregeling.html")
+
+
+@app.route("/api/dienstregeling-wissel")
+def api_dienstregeling_wissel():
+    """Vergelijking oude/nieuwe dienstregeling per lijn; wordt bij de
+    nachtelijke herbouw berekend (zie app/dienstregeling_wissel.py)."""
+    data = dienstregeling_wissel.lees()
+    if data is None:
+        return jsonify({"beschikbaar": False})
+    data["beschikbaar"] = True
+    return jsonify(data)
 
 
 @app.route("/liften")

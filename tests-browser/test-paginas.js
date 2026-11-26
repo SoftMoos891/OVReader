@@ -152,6 +152,28 @@ const overloop = page => page.evaluate(() => document.documentElement.scrollWidt
     controleer(await r.page.evaluate(() => !!window.L), '/busnummers: Leaflet geladen');
     basis(r, '/busnummers'); await r.ctx.close();
 
+    console.log('Dienstregeling (/dienstregeling)');
+    for (const telefoon of [false, true]) {
+      const wat = telefoon ? '/dienstregeling telefoon' : '/dienstregeling';
+      r = await open(browser, '/dienstregeling', { auth, telefoon });
+      const klaar = await wachtOp(r.page, () => !/Laden/.test(document.getElementById('tegels').textContent), 20000);
+      controleer(klaar, `${wat}: samenvatting geladen`);
+      const stand = await r.page.evaluate(() => ({
+        tegels: document.querySelectorAll('#tegels .tegel').length,
+        lijnen: document.querySelectorAll('#lijnen .lijn').length,
+        leeg: /Nog geen vergelijking/.test(document.getElementById('tegels').textContent),
+      }));
+      // Zonder vergelijkingsbestand hoort de nette melding er te staan, anders tegels en lijnen.
+      controleer(stand.leeg || (stand.tegels >= 4 && stand.lijnen > 0), `${wat}: tegels en lijnen (${stand.tegels}/${stand.lijnen}) of melding`);
+      if (!stand.leeg && !telefoon) {
+        await r.page.type('#zoek', 'zzzqqq');
+        const over = await r.page.evaluate(() => [...document.querySelectorAll('#lijnen .lijn')].filter(k => k.offsetParent !== null).length);
+        controleer(over === 0, `${wat}: zoeken verbergt lijnen zonder treffer (${over} over)`);
+      }
+      if (telefoon) controleer(await overloop(r.page) <= 0, `${wat}: geen horizontale scroll`);
+      basis(r, wat); await r.ctx.close();
+    }
+
     console.log('Liften (/liften, openbaar)');
     r = await open(browser, '/liften', { gast: true, telefoon: true });
     controleer(r.page.url().endsWith('/liften'), '/liften: zonder inlog bereikbaar');
