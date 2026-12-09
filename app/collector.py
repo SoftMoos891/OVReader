@@ -99,6 +99,13 @@ SEVERE_ALERT_KEYWORDS = [
 ]
 SEVERE_ALERT_CAUSES = {"ACCIDENT", "POLICE_ACTIVITY", "MEDICAL_EMERGENCY", "DEMONSTRATION", "STRIKE"}
 
+# Alleen in de KOP (header), niet in de beschrijving: daar staat bij KV15-meldingen
+# standaard "Oorzaak : Stremming", ook bij routinematige halteverplaatsingen. In de
+# kop zelf is "i.v.m. een stremming rijden er geen trams" wel een actueel incident.
+# Zelfde patroon als SEVERE_HEADER_PATTERN in static/js/severity.js.
+SEVERE_HEADER_PATTERN = r"stremming|gestremd|rijden (?:er )?(?:tot nader order )?geen (?:trams|bussen)|geen tramverkeer"
+_SEVERE_HEADER_RE = re.compile(rf"(?<![^\W\d_])(?:{SEVERE_HEADER_PATTERN})(?![^\W\d_])", re.I)
+
 # Zie de gelijknamige constante in static/js/severity.js voor de onderbouwing;
 # tests/test_severity_sync.py bewaakt dat de twee hetzelfde blijven.
 SEVERE_ALERT_MIN_STOPS = 6
@@ -149,6 +156,8 @@ def _is_severe_alert(header, description, cause, valid_from=None, now=None,
         return False
     text = f"{header or ''} {description or ''}".lower()
     if any(_bevat_trefwoord(text, kw) for kw in SEVERE_ALERT_KEYWORDS):
+        return True
+    if _SEVERE_HEADER_RE.search(header or ""):
         return True
     return cause in SEVERE_ALERT_CAUSES
 

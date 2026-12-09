@@ -43,6 +43,13 @@ const SEVERE_ALERT_KEYWORDS = [
   'ongeval', 'aanrijding', 'ambulance', 'gewonde', 'calamiteit', 'defect',
 ];
 
+// Alleen in de KOP (header), niet in de beschrijving: daar staat de vaste
+// "Oorzaak : Stremming" (zie hierboven). In de kop is "i.v.m. een stremming
+// rijden er geen trams" wel een actueel incident. Zelfde patroon als
+// SEVERE_HEADER_PATTERN in app/collector.py.
+const SEVERE_HEADER_PATTERN = 'stremming|gestremd|rijden (?:er )?(?:tot nader order )?geen (?:trams|bussen)|geen tramverkeer';
+const SEVERE_HEADER_RE = new RegExp(`(?<!\\p{L})(?:${SEVERE_HEADER_PATTERN})(?!\\p{L})`, 'iu');
+
 // GTFS-RT Alert.cause is een betrouwbaarder signaal dan tekst-keywords als de
 // vervoerder het daadwerkelijk vult (vaak UNKNOWN_CAUSE, maar als het wel
 // gezet is telt het). Alleen de ondubbelzinnig urgente oorzaken;
@@ -107,6 +114,8 @@ function severeAlertLabel(a) {
   const text = `${a.header || ''} ${a.description || ''}`.toLowerCase();
   const kw = SEVERE_ALERT_KEYWORDS.find(k => bevatTrefwoord(text, k));
   if (kw) return kw.charAt(0).toUpperCase() + kw.slice(1);
+  const kop = (a.header || '').match(SEVERE_HEADER_RE);
+  if (kop) return /strem/i.test(kop[0]) ? 'Stremming' : 'Geen dienst';
   return SEVERE_CAUSE_LABELS[a.cause] || null;
 }
 

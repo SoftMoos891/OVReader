@@ -21,6 +21,7 @@ from app.collector import (
     SEVERE_ALERT_CAUSES,
     SEVERE_ALERT_KEYWORDS,
     SEVERE_ALERT_MIN_STOPS,
+    SEVERE_HEADER_PATTERN,
     _bevat_trefwoord,
     _is_extra_dienst_kritiek,
     _is_severe_alert,
@@ -82,6 +83,36 @@ def test_stremming_is_not_a_keyword(js_source):
     beschrijving. Hoort aan geen van beide kanten terug te komen."""
     assert "stremming" not in SEVERE_ALERT_KEYWORDS
     assert "stremming" not in _js_array(js_source, "SEVERE_ALERT_KEYWORDS")
+
+
+def test_header_pattern_is_identical(js_source):
+    """Het kop-patroon (stremming, geen trams ...) moet aan beide kanten gelijk zijn."""
+    match = re.search(r"const SEVERE_HEADER_PATTERN = '([^']*)';", js_source)
+    assert match, "SEVERE_HEADER_PATTERN niet gevonden in severity.js"
+    assert match.group(1) == SEVERE_HEADER_PATTERN
+
+
+@pytest.mark.parametrize("header,description,verwacht", [
+    ("U-OV: i.v.m. een stremming rijden er geen trams tussen Zuilenstein en Nieuwegein City.",
+     "Oorzaak : Stremming \nEffect : Omleiding", True),
+    ("U-ov: geen tramverkeer mogelijk tussen Utrecht Centraal en Science park.", "", True),
+    ("Lijn 12 gestremd bij de Uithof", "", True),
+    ("U-OV: Door werkzaamheden rijden er tot nader order geen bussen over de Biltstraat", "", True),
+    # De vaste regel "Oorzaak : Stremming" in de beschrijving telt nog steeds niet.
+    ("Lijn 77: halte vervalt", "Oorzaak : Stremming \nEffect : Omleiding", False),
+    # Alleen hele woorden of woorddelen aan het begin/eind.
+    ("Halte Bestremmingerlaan vervalt", "", False),
+])
+def test_stremming_in_header_is_severe(header, description, verwacht):
+    assert _is_severe_alert(header, description, "OTHER_CAUSE",
+                            stop_count=SEVERE_ALERT_MIN_STOPS) is verwacht
+
+
+def test_stremming_in_header_respects_size_and_start():
+    kop = "i.v.m. een stremming rijden er geen trams"
+    assert not _is_severe_alert(kop, "", "OTHER_CAUSE", stop_count=SEVERE_ALERT_MIN_STOPS - 1)
+    assert not _is_severe_alert(kop, "", "OTHER_CAUSE", valid_from=2000, now=1000,
+                                stop_count=SEVERE_ALERT_MIN_STOPS)
 
 
 def test_python_and_js_agree_on_a_set_of_example_alerts(js_source):
