@@ -25,7 +25,7 @@ from pathlib import Path
 
 import requests
 
-from . import db, dienstregeling_wissel
+from . import db, dienstregeling_wissel, stop_times_db
 from .concession_mapping import classify_operator, UNKNOWN
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -570,13 +570,15 @@ def main():
     OUT_CALENDAR.write_text(json.dumps(calendar, ensure_ascii=False), encoding="utf-8")
     OUT_TRIP_META.write_text(json.dumps(trip_meta, ensure_ascii=False), encoding="utf-8")
     OUT_STOP_TIMES.write_text(json.dumps(stop_times_by_stop, ensure_ascii=False), encoding="utf-8")
+    # Wat de webdienst echt gebruikt (zie stop_times_db.py); de JSON hierboven blijft als terugval.
+    stop_times_db.schrijf(stop_times_by_stop)
     OUT_SHAPES.write_text(json.dumps(route_shape_points, ensure_ascii=False), encoding="utf-8")
     OUT_REALTIME_TRIPS.write_text(json.dumps(realtime_trips, ensure_ascii=False), encoding="utf-8")
     OUT_TRAM_STOPS.write_text(json.dumps(tram_stop_ids, ensure_ascii=False), encoding="utf-8")
     log(
         f"Weggeschreven: {OUT_STOPS.name}, {OUT_ROUTES.name}, {OUT_TRIPS.name}, "
         f"{OUT_CALENDAR.name}, {OUT_TRIP_META.name}, {OUT_STOP_TIMES.name}, "
-        f"{OUT_SHAPES.name}, {OUT_REALTIME_TRIPS.name}, {OUT_TRAM_STOPS.name}"
+        f"{OUT_SHAPES.name}, {OUT_REALTIME_TRIPS.name}, {OUT_TRAM_STOPS.name}, {stop_times_db.DB_PAD.name}"
     )
 
     # Los van de rest: een fout in de vergelijking mag de herbouw niet breken.

@@ -1,7 +1,11 @@
 """Dienstregeling-opzoek: haltezoeker en eerstvolgende vertrekken, op basis
 van de door build_static_index.py gegenereerde statische bestanden
-(utrecht_stop_times.json, utrecht_calendar.json, utrecht_trip_meta.json),
-verrijkt met live vertraging uit de realtime-databank (app/db.py)."""
+(utrecht_stop_times.db, utrecht_calendar.json, utrecht_trip_meta.json),
+verrijkt met live vertraging uit de realtime-databank (app/db.py).
+
+De halte-tijden komen uit SQLite (stop_times_db.py) en niet meer uit een dict
+van ~600 MB in het geheugen. Ontbreekt dat bestand, dan valt hij terug op
+utrecht_stop_times.json zoals vroeger."""
 import json
 import re
 import time
@@ -9,6 +13,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import db
+from . import stop_times_db
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -57,7 +62,7 @@ def _platform_label(stop):
 class Timetable:
     def __init__(self):
         self.stops = {}          # stop_id -> {name, lat, lon}
-        self.stop_times = {}     # stop_id -> [(trip_id, stop_sequence, time_str), ...]
+        self.stop_times = {}     # stop_id -> [(trip_id, stop_sequence, time_str), ...]; dict of HalteTijden (SQLite)
         self.trip_meta = {}      # trip_id -> {route_id, service_id, headsign}
         self.calendar = {}       # service_id -> {days, start_date, end_date, added, removed}
         self.loaded_at = 0
@@ -77,6 +82,12 @@ class Timetable:
         # anders bestaat dit attribuut niet als stop_times.json nog ontbreekt.
         self._build_stop_groups()
 
+        if stop_times_db.DB_PAD.exists() and trip_meta_path.exists():
+            self.stop_times = stop_times_db.HalteTijden(stop_times_db.DB_PAD)
+            self.trip_meta = json.loads(trip_meta_path.read_text(encoding="utf-8"))
+            self.calendar = json.loads(calendar_path.read_text(encoding="utf-8"))
+            self.loaded_at = time.time()
+            return
         if not stop_times_path.exists():
             # Bestaande installaties hebben deze bestanden pas na een herbouw
             # van de statische index (build_static_index.py) -- eerstvolgende
@@ -142,11 +153,16 @@ class Timetable:
             name = s.get("name", "")
             group = _stop_group_name(name)
             current = by_group.get(group)
-            if current is None or len(self.stop_times.get(stop_id, [])) > len(self.stop_times.get(current[0], [])):
+            if current is None or self._aantal_tijden(stop_id) > self._aantal_tijden(current[0]):
                 by_group[group] = (stop_id, s)
         results = list(by_group.values())[:limit]
         return [{"stop_id": sid, "name": _stop_group_name(s.get("name", "")), "lat": s.get("lat"), "lon": s.get("lon")}
                 for sid, s in results]
+
+    def _aantal_tijden(self, stop_id):
+        """Aantal geplande vertrekken van een halte; bij SQLite zonder de rijen zelf op te halen."""
+        aantal = getattr(self.stop_times, "aantal", None)
+        return aantal(stop_id) if aantal else len(self.stop_times.get(stop_id, []))
 
     def active_service_ids(self, target_date: date):
         """Geeft de service_ids terug die op de opgegeven datum rijden,
