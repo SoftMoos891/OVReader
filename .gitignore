@@ -18,6 +18,8 @@ data/utrecht_stop_times.db.tmp
 data/utrecht_shapes.json
 data/utrecht_realtime_trips.json
 data/utrecht_tram_stops.json
+data/utrecht_routes_archief.json
+data/utrecht_routes_archief.json.tmp
 # Los overblijfsel van een regiovergelijking (juli 2026), door geen enkele code gebruikt.
 data/regio_vergelijking_routes.json
 data/gtfs_feed_info.json
