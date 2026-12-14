@@ -1382,13 +1382,13 @@ def check_cancellation_alerts_job():
                 continue
             if r["start_time"] and r["start_time"] > now_time_str:
                 continue  # vooraf aangekondigde uitval voor een vertrektijd die nog moet komen
-            operator = _index.routes.get(r["route_id"], {}).get("operator", "Onbekend")
+            operator = (_index.route_info(r["route_id"]) or {}).get("operator", "Onbekend")
             op = per_operator.setdefault(operator, {"canceled": 0, "ran": 0})
             op["canceled"] += r["cnt"]
         for r in ran_rows:
             if not _index.is_bus_route(r["route_id"]):
                 continue
-            operator = _index.routes.get(r["route_id"], {}).get("operator", "Onbekend")
+            operator = (_index.route_info(r["route_id"]) or {}).get("operator", "Onbekend")
             op = per_operator.setdefault(operator, {"canceled": 0, "ran": 0})
             op["ran"] += r["cnt"]
 

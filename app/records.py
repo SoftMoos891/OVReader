@@ -109,7 +109,7 @@ def find_records(conn, index):
         total = e["canceled"] + e["ran"]
         if total == 0:
             continue
-        operator = index.routes.get(route_id, {}).get("operator", "Onbekend")
+        operator = (index.route_info(route_id) or {}).get("operator", "Onbekend")
         if (day, operator) in excluded:
             continue
         nd = cancel_network_by_day.setdefault(day, {"canceled": 0, "ran": 0})

@@ -7,6 +7,7 @@ from pathlib import Path
 import requests
 from google.transit import gtfs_realtime_pb2
 
+from . import route_archief
 from .concession_mapping import TRANSDEV_TRAM
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -136,6 +137,9 @@ class UtrechtIndex:
 
     def __init__(self):
         self.routes = {}       # route_id -> {agency_id, agency_name, short_name, long_name}
+        # Oude route_id's die niet meer in de GTFS staan (zie app/route_archief.py),
+        # alleen om historische rijen nog aan een lijn en vervoerder te koppelen.
+        self.retired_routes = {}
         self.trip_to_route = {}  # trip_id -> route_id
         self.stops = {}        # stop_id -> {name, lat, lon}
         self.trip_meta = {}    # trip_id -> {route_id, service_id, headsign}
@@ -168,6 +172,7 @@ class UtrechtIndex:
                 "utrecht_routes.json ontbreekt. Draai eerst app/build_static_index.py"
             )
         self.routes = json.loads(routes_path.read_text(encoding="utf-8"))
+        self.retired_routes = route_archief.uitgefaseerd(self.routes)
         self.trip_to_route = json.loads(trips_path.read_text(encoding="utf-8"))
         self.stops = json.loads(stops_path.read_text(encoding="utf-8"))
         self.trip_meta = (
@@ -232,14 +237,26 @@ class UtrechtIndex:
     def is_relevant_route(self, route_id):
         return route_id in self.routes
 
+    def route_info(self, route_id):
+        """Lijngegevens uit de huidige index, of anders uit het archief van
+        oude route_id's. Voor statistieken over het verleden."""
+        return self.routes.get(route_id) or self.retired_routes.get(route_id)
+
+    def route_ids_for_operator(self, operator):
+        """Alle route_id's van een vervoerder, ook oude uit het archief."""
+        return {
+            rid for src in (self.routes, self.retired_routes)
+            for rid, r in src.items() if r.get("operator") == operator
+        }
+
     def is_bus_route(self, route_id):
-        """True als de route tot de huidige index behoort én geen tram is.
+        """True als de route bekend is (huidige index of archief) én geen tram is.
         De U-tram (Transdev tram) blijft zichtbaar op de kaart, maar de
         realtime trip-updates feed levert er geen bruikbare vertragingen/
         uitval voor -- daarom wordt deze check gebruikt om trams buiten de
         vertragingen- en uitvalstatistieken te houden (zie server.py/
         records.py), zonder ze uit de rest van de app te filteren."""
-        route = self.routes.get(route_id)
+        route = self.route_info(route_id)
         if route is None:
             return False
         return route.get("operator") != TRANSDEV_TRAM

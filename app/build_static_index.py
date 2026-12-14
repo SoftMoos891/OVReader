@@ -25,7 +25,7 @@ from pathlib import Path
 
 import requests
 
-from . import db, dienstregeling_wissel, stop_times_db
+from . import db, dienstregeling_wissel, route_archief, stop_times_db
 from .concession_mapping import classify_operator, UNKNOWN
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -566,6 +566,8 @@ def main():
 
     OUT_STOPS.write_text(json.dumps(stop_info, ensure_ascii=False), encoding="utf-8")
     OUT_ROUTES.write_text(json.dumps(routes, ensure_ascii=False), encoding="utf-8")
+    # Oude route_id's blijven daar bewaard voor de statistieken over het verleden.
+    route_archief.bijwerken(routes)
     OUT_TRIPS.write_text(json.dumps(trip_to_route, ensure_ascii=False), encoding="utf-8")
     OUT_CALENDAR.write_text(json.dumps(calendar, ensure_ascii=False), encoding="utf-8")
     OUT_TRIP_META.write_text(json.dumps(trip_meta, ensure_ascii=False), encoding="utf-8")

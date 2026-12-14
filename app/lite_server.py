@@ -26,7 +26,7 @@ from pathlib import Path
 
 from flask import Flask, Response, jsonify, redirect, render_template, request
 
-from . import db, trendalarm, tram_disruptions, uov_bericht
+from . import db, route_archief, trendalarm, tram_disruptions, uov_bericht
 from .collector import FETCH_INTERVAL_SECONDS
 from .concession_mapping import TRANSDEV_TRAM
 from .road_situations import DEMONSTRATION_CAUSE, NEGLIGIBLE_SEVERITY, SEVERE_ROAD_TYPES, road_where
@@ -77,6 +77,7 @@ class _LiteRouteIndex:
 
     def __init__(self):
         self.routes = {}
+        self.retired_routes = {}
         self.stops = {}
         self.tram_stop_ids = set()
         self.reload()
@@ -84,6 +85,7 @@ class _LiteRouteIndex:
     def reload(self):
         path = DATA_DIR / "utrecht_routes.json"
         self.routes = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        self.retired_routes = route_archief.uitgefaseerd(self.routes)
         stops_path = DATA_DIR / "utrecht_stops.json"
         self.stops = json.loads(stops_path.read_text(encoding="utf-8")) if stops_path.exists() else {}
         # Voor tram_disruptions.is_tram_alert() (opgeschoonde kop in /lite/api/alerts).
@@ -94,11 +96,15 @@ class _LiteRouteIndex:
         """Zelfde als gtfs_rt.UtrechtIndex.tram_route_ids()."""
         return {rid for rid, r in self.routes.items() if r.get("operator") == TRANSDEV_TRAM}
 
+    def route_info(self, route_id):
+        """Zelfde als gtfs_rt.UtrechtIndex.route_info()."""
+        return self.routes.get(route_id) or self.retired_routes.get(route_id)
+
     def is_bus_route(self, route_id):
         """Zelfde definitie als gtfs_rt.UtrechtIndex.is_bus_route(): telt niet
         mee als de route niet (meer) bestaat, of de U-tram is (die realtime
         feed levert geen bruikbare uitvalcijfers)."""
-        route = self.routes.get(route_id)
+        route = self.route_info(route_id)
         if route is None:
             return False
         return route.get("operator") != TRANSDEV_TRAM
@@ -108,7 +114,7 @@ _index = _LiteRouteIndex()
 
 
 def route_meta(route_id):
-    r = _index.routes.get(route_id, {})
+    r = _index.route_info(route_id) or {}
     return {
         "route_id": route_id,
         "short_name": r.get("short_name", "?"),

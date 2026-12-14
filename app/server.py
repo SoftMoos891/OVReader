@@ -357,7 +357,7 @@ def logout():
 
 
 def route_meta(route_id):
-    r = _index.routes.get(route_id, {})
+    r = _index.route_info(route_id) or {}
     return {
         "route_id": route_id,
         "short_name": r.get("short_name", "?"),
@@ -1345,7 +1345,7 @@ def _route_ids_filter(route_id, operator):
     if route_id:
         return {route_id}
     if operator:
-        return {rid for rid, r in _index.routes.items() if r.get("operator") == operator}
+        return _index.route_ids_for_operator(operator)
     return None
 
 
@@ -2170,7 +2170,7 @@ def api_cancellation_trips():
 
     route_ids_filter = None
     if operator:
-        route_ids_filter = {rid for rid, r in _index.routes.items() if r.get("operator") == operator}
+        route_ids_filter = _index.route_ids_for_operator(operator)
 
     conn = db.get_conn()
     try:
