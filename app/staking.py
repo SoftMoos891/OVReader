@@ -39,7 +39,9 @@ _DATUM_CIJFER = re.compile(r"\b(\d{1,2})/(\d{1,2})\b(?!/)")
 _STAKING = re.compile(r"stak(ing|en|t)\b|(ge)?staakt\b", re.IGNORECASE)
 # Alleen stakingen die bus/tram raken (niet bv. alleen NS).
 _OV = re.compile(r"bus|tram|streekvervoer|\bov\b|\bov-", re.IGNORECASE)
-_AFGEBLAZEN = re.compile(r"gaat\s+niet\s+door|afgelast|ingetrokken|geannuleerd|opgeschort|toch\s+niet", re.IGNORECASE)
+# "Door de staking zijn ritten geannuleerd" is een terugblik, geen afgeblazen staking.
+_AFGEBLAZEN = re.compile(r"gaat\s+(?:toch\s+)?niet\s+door|niet\s+doorgaat|afgelast|ingetrokken|opgeschort"
+                         r"|stak\w*(?:\s+(?!door\b|zijn\b|worden\b)[\w/-]+){0,6}\s+geannuleerd", re.IGNORECASE)
 
 
 def _datums(tekst, gezien):

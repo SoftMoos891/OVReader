@@ -44,16 +44,20 @@ _NIETSZEGGENDE_OORZAAK = {"", "onbekend", "niet gemeld", "overige oorzaak", "and
 _MAANDEN = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
 
 
-# Begindatum uit de tekst ("op 23 november", "op 23 en 24 november", "van 24 november 20:00"); zelfde
-# regel als START_RE in rssbridge/ovmeldingen.js. U-OV zet als valid_from vaak het begin van de
+# Begindatum uit de tekst ("op 23 november", "op 23 en 24 november", "van 24 november 20:00", "op zaterdag
+# 5 september", "WOENSDAG 14 OKTOBER: staking", "op 14/10"). Ruimer dan START_RE in rssbridge/ovmeldingen.js:
+# daar bepaalt een herkende datum ook wat in de balk komt. U-OV zet als valid_from vaak het begin van de
 # aankondiging, niet van het werk zelf.
 _MAANDEN_NR = {"jan": 1, "januari": 1, "feb": 2, "februari": 2, "mrt": 3, "maart": 3, "apr": 4, "april": 4, "mei": 5,
                "jun": 6, "juni": 6, "jul": 7, "juli": 7, "aug": 8, "augustus": 8, "sep": 9, "sept": 9, "september": 9,
                "okt": 10, "oktober": 10, "nov": 11, "november": 11, "dec": 12, "december": 12}
+_WEEKDAG = r"(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)"
+_MAAND = (r"(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december|"
+          r"jan|feb|mrt|apr|jun|jul|aug|sept|sep|okt|nov|dec)")
 _START_RE = re.compile(
-    r"\b(?:van(?:af)?|op)\s+(\d{1,2})(?:\s+(?:en|t/m|-)\s+\d{1,2})?\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|"
-    r"november|december|jan|feb|mrt|apr|jun|jul|aug|sept|sep|okt|nov|dec)\b(?:\s+(?:van(?:af)?\s+)?(\d{1,2})[:.](\d{2}))?",
-    re.IGNORECASE)
+    rf"(?:\b(?:van(?:af)?|op)\s+(?:{_WEEKDAG}\s+)?|(?<!t/m )(?<!tot )(?<!met )\b{_WEEKDAG}\s+)"
+    rf"(\d{{1,2}})(?:(?:\s+(?:en|t/m|-)\s+(?:{_WEEKDAG}\s+)?\d{{1,2}})?\s+{_MAAND}\b|/(\d{{1,2}})\b(?!/))"
+    rf"(?:\s+(?:van(?:af)?\s+)?(\d{{1,2}})[:.](\d{{2}}))?", re.IGNORECASE)
 
 
 def start_uit_tekst(tekst, nu):
@@ -61,8 +65,8 @@ def start_uit_tekst(tekst, nu):
     m = _START_RE.search(tekst or "")
     if not m:
         return None
-    dag, maand = int(m.group(1)), _MAANDEN_NR[m.group(2).lower()]
-    uur, minuut = (int(m.group(3)), int(m.group(4))) if m.group(3) else (0, 0)
+    dag, maand = int(m.group(1)), _MAANDEN_NR[m.group(2).lower()] if m.group(2) else int(m.group(3))
+    uur, minuut = (int(m.group(4)), int(m.group(5))) if m.group(4) else (0, 0)
     jaar = datetime.fromtimestamp(nu, _AMSTERDAM).year
     beste = None
     for j in (jaar - 1, jaar, jaar + 1):

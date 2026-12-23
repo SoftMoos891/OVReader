@@ -1071,7 +1071,7 @@ def _compute_stats(range_key):
             SELECT route_id,
                    SUM(sample_count) AS sample_count,
                    SUM(on_time_count) AS on_time_count,
-                   AVG(avg_delay_seconds) AS avg_delay_seconds,
+                   SUM(avg_delay_seconds * sample_count) / SUM(sample_count) AS avg_delay_seconds,
                    MAX(max_delay_seconds) AS max_delay_seconds
             FROM route_stats_daily
             {where}

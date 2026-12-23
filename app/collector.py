@@ -76,6 +76,9 @@ ON_TIME_MAX_DELAY = 180
 # Vanaf welk uitvalpercentage (van vandaag, per vervoerder) een permanente
 # RSS-melding wordt vastgelegd (zie check_cancellation_alerts_job()).
 CANCELLATION_ALERT_THRESHOLD_PCT = 5.0
+# Zoveel ritten (gereden + uitgevallen) moeten er vandaag minstens zijn: net na middernacht is één
+# uitgevallen rit al meer dan 5%, en daarmee was de ene melding van die dag verbruikt.
+CANCELLATION_ALERT_MIN_TRIPS = 100
 
 # Zelfde ernst-detectie als severeAlertLabel() in templates/index.html en
 # lite.html (JS) -- hier geport naar Python zodat de RSS-feed ook zonder
@@ -184,6 +187,30 @@ def _mark_rss_item_resolved(conn, guid, now):
            WHERE guid = :guid AND resolved_at IS NULL""",
         {"guid": guid, "now": now},
     )
+
+
+# Een melding die één ophaalronde ontbreekt is niet voorbij; pas na tien minuten.
+VOORBIJ_NA_SECONDEN = 600
+
+
+def _markeer_voorbij(conn, kind, tabel, now):
+    """Pas "(voorbij)" als de melding tien minuten uit de bron weg is, of al over haar eindtijd heen."""
+    eind = "OR (a.valid_until IS NOT NULL AND a.valid_until <= :now)" if tabel == "alerts" else ""
+    voor = "bus-alert-" if tabel == "alerts" else "rail-alert-"
+    for r in conn.execute(
+        f"""SELECT r.guid FROM {tabel} a JOIN rss_feed_items r ON r.guid = '{voor}' || a.alert_id
+            WHERE r.kind = :kind AND r.resolved_at IS NULL AND a.active = 0
+              AND (a.last_seen <= :grens {eind})""",
+        {"kind": kind, "now": now, "grens": now - VOORBIJ_NA_SECONDEN},
+    ).fetchall():
+        _mark_rss_item_resolved(conn, r["guid"], now)
+
+
+def _heropen_rss_item(conn, guid):
+    """De melding staat weer in de bron: "(voorbij)" eraf, guid en pub_date blijven."""
+    conn.execute(
+        """UPDATE rss_feed_items SET title = substr(title, 1, length(title) - 10), resolved_at = NULL
+           WHERE guid = ? AND resolved_at IS NOT NULL AND title LIKE '% (voorbij)'""", (guid,))
 
 
 def _remove_resolved_rss_item(conn, guid):
@@ -377,6 +404,7 @@ def collect_once():
                             "category": "kritiek" if kritiek else None,
                         },
                     )
+                    _heropen_rss_item(conn, f"bus-alert-{a['alert_id']}")
             if seen_ids:
                 placeholders = ",".join("?" * len(seen_ids))
                 newly_inactive = conn.execute(
@@ -390,8 +418,7 @@ def collect_once():
             else:
                 newly_inactive = conn.execute("SELECT alert_id FROM alerts WHERE active=1").fetchall()
                 conn.execute("UPDATE alerts SET active=0 WHERE active=1")
-            for r in newly_inactive:
-                _mark_rss_item_resolved(conn, f"bus-alert-{r['alert_id']}", fetched_at)
+            _markeer_voorbij(conn, "bus_alert", "alerts", fetched_at)
         except Exception:
             print("[collector] fout bij ophalen alerts:")
             traceback.print_exc()
@@ -936,6 +963,7 @@ def fetch_rail_alerts_job():
                    VALUES (:guid, 'rail_alert', :title, :description, :now, :now)""",
                 {"guid": f"rail-alert-{a['alert_id']}", "title": title, "description": description, "now": fetched_at},
             )
+            _heropen_rss_item(conn, f"rail-alert-{a['alert_id']}")
         if seen_ids:
             placeholders = ",".join("?" * len(seen_ids))
             newly_inactive = conn.execute(
@@ -949,8 +977,7 @@ def fetch_rail_alerts_job():
         else:
             newly_inactive = conn.execute("SELECT alert_id FROM rail_alerts WHERE active=1").fetchall()
             conn.execute("UPDATE rail_alerts SET active=0 WHERE active=1")
-        for r in newly_inactive:
-            _mark_rss_item_resolved(conn, f"rail-alert-{r['alert_id']}", fetched_at)
+        _markeer_voorbij(conn, "rail_alert", "rail_alerts", fetched_at)
         conn.execute(
             """INSERT INTO ns_fetch_status (id, last_success_at) VALUES (1, :now)
                ON CONFLICT(id) DO UPDATE SET last_success_at=:now""",
@@ -1396,7 +1423,7 @@ def check_cancellation_alerts_job():
         for operator, a in per_operator.items():
             total = a["canceled"] + a["ran"]
             guid = f"cancel-alert-{operator}-{today}"
-            if total == 0:
+            if total < CANCELLATION_ALERT_MIN_TRIPS:
                 continue
             pct = 100.0 * a["canceled"] / total
             # Bewust GEEN _mark_rss_item_resolved() hier zoals bij rail_alert/

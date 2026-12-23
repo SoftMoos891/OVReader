@@ -106,6 +106,7 @@
 
 <script src="/static/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script>
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function toggleDarkMode() {
   document.documentElement.classList.toggle('dark');
   localStorage.setItem('ovreader_dark', document.documentElement.classList.contains('dark'));
@@ -224,7 +225,7 @@ function renderLastPosition(pos, retentionDays) {
     lastPosMap.setView([pos.lat, pos.lon], 14);
     lastPosMarker.setLatLng([pos.lat, pos.lon]);
   }
-  lastPosMarker.bindPopup(caption).openPopup();
+  lastPosMarker.bindPopup(esc(caption)).openPopup();
 }
 
 async function searchVehicle() {
@@ -252,7 +253,7 @@ async function searchVehicle() {
     renderLastPosition(data.last_position, data.raw_retention_days);
     if (data.count === 0) {
       document.getElementById('resultBody').innerHTML =
-        `<div class="empty">Geen ritten gevonden voor voertuig ${vehicleId} in de afgelopen ${data.raw_retention_days} dagen.</div>`;
+        `<div class="empty">Geen ritten gevonden voor voertuig ${esc(vehicleId)} in de afgelopen ${data.raw_retention_days} dagen.</div>`;
       return;
     }
     document.getElementById('resultBody').innerHTML = `
@@ -262,8 +263,8 @@ async function searchVehicle() {
           ${data.items.map(it => `
             <tr>
               <td>${fmtDate(it.day)}</td>
-              <td><span class="line-badge" style="background:#${it.color || 'ccc'}; color:#${it.text_color || '000'};">${it.short_name}</span></td>
-              <td>${it.headsign || '—'}</td>
+              <td><span class="line-badge" style="background:#${it.color || 'ccc'}; color:#${it.text_color || '000'};">${esc(it.short_name)}</span></td>
+              <td>${esc(it.headsign || '—')}</td>
               <td>${fmtTime(it.first_seen)}</td>
               <td>${fmtTime(it.last_seen)}</td>
               <td>${delayPill(it.last_delay_seconds)}</td>

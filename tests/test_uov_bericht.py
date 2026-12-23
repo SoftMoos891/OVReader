@@ -2,6 +2,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from app.uov_bericht import _AMSTERDAM
 from app.uov_bericht import gepland_vandaag, haltenamen, haltes_opsomming, oorzaak, start_uit_tekst, titel_en_tekst
 
 AMS = ZoneInfo("Europe/Amsterdam")
@@ -111,3 +112,20 @@ def test_gepland_alleen_op_de_dag_zelf():
     zonder = {"header": "Halte vervallen t/m 29 november 19:00", "valid_from": _ts(6, 0)}
     assert gepland_vandaag(zonder, NU)                           # geen datum in de tekst: valid_from (vandaag)
     assert not gepland_vandaag({**zonder, "valid_from": _ts(6, 0, dag=19)}, NU)   # al eerder begonnen
+
+
+def test_start_uit_tekst_met_weekdag_en_cijferdatum():
+    from datetime import datetime
+    from app.uov_bericht import start_uit_tekst
+    nu = datetime(2026, 10, 10, 12, 0, tzinfo=_AMSTERDAM).timestamp()
+
+    def dag(t):
+        s = start_uit_tekst(t, nu)
+        return s and datetime.fromtimestamp(s, _AMSTERDAM).strftime("%d-%m %H:%M")
+
+    assert dag("WOENSDAG 14 OKTOBER: STAKING VAKBONDEN STREEKVERVOER") == "14-10 00:00"
+    assert dag("Staking in streekvervoer op 14/10") == "14-10 00:00"
+    assert dag("Op zaterdag 5 september rijden er geen trams") == "05-09 00:00"
+    assert dag("Van maandag 23 november 20:00 geen trams") == "23-11 20:00"
+    for t in ("t/m zondag 29 november", "tot 14/10", "lijn 5/6", "24/7 bereikbaar"):
+        assert dag(t) is None, t

@@ -191,6 +191,7 @@
 </main>
 
 <script>
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 let currentRange = '2weeks';
 let rankingData = null;
 let rankingSort = { key: 'cancellation_pct', dir: -1 };
@@ -469,7 +470,7 @@ function renderTramDayChart(data) {
 function barRows(rows, valueFor, labelFor, metaFor, muted) {
   const max = Math.max(1, ...rows.map(valueFor));
   return rows.map(r => `<div class="bar-row${muted && !valueFor(r) ? ' muted' : ''}">
-      <span>${labelFor(r)}</span>
+      <span>${esc(labelFor(r))}</span>
       <span class="track"><span class="fill" style="width:${(valueFor(r) / max) * 100}%"></span></span>
       <span class="num">${metaFor(r)}</span>
     </div>`).join('');
@@ -505,7 +506,7 @@ function renderTramCauses(data) {
   host.innerHTML = barRows(data.causes, c => c.count, c => c.label, c => `${c.count}× · ${c.share_pct}%`)
     + (data.planned_causes.length
         ? `<div class="alert-text" style="margin-top:10px">Daarnaast aangekondigd gepland werk:
-           ${data.planned_causes.map(c => `${c.label} (${c.count}×)`).join(', ')}.</div>`
+           ${data.planned_causes.map(c => `${esc(c.label)} (${c.count}×)`).join(', ')}.</div>`
         : '');
 }
 
@@ -530,9 +531,9 @@ function renderTramIncidents(data) {
     data.incidents.map(i => `<tr>
       <td class="mono">${fmtDateTime(i.started_at)}</td>
       <td class="mono">${fmtDuration(i.duration_seconds)}</td>
-      <td>${i.cause}</td>
+      <td>${esc(i.cause)}</td>
       <td class="mono">${i.alerts.length}</td>
-      <td class="alert-text">${i.header ? i.header.replace(/</g, '&lt;').replace(/\s+/g, ' ').slice(0, 140) : ''}</td>
+      <td class="alert-text">${esc((i.header || '').replace(/\s+/g, ' ').slice(0, 140))}</td>
     </tr>`).join('') + '</table>';
 }
 

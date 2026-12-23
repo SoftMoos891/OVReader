@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from app import records
 
@@ -8,19 +8,19 @@ def test_find_records_only_returns_cancellations(client, temp_db):
     (geen 'op tijd'-scan meer over trip_delays, zie app/records.py)."""
     from app import server
 
-    today = date.today().isoformat()
+    dag = (date.today() - timedelta(days=1)).isoformat()
     conn = temp_db.get_conn()
     for i in range(60):
         conn.execute(
             "INSERT INTO trips_ran_daily (service_date, trip_id, route_id) VALUES (?, ?, 'TESTROUTE')",
-            (today, f"ran{i}"),
+            (dag, f"ran{i}"),
         )
     for i in range(15):
         conn.execute(
             """INSERT INTO trip_cancellations
                (trip_id, service_date, route_id, start_time, first_seen, last_seen)
                VALUES (?, ?, 'TESTROUTE', '08:00:00', 0, 0)""",
-            (f"canceled{i}", today),
+            (f"canceled{i}", dag),
         )
     conn.commit()
     conn.close()
@@ -37,13 +37,13 @@ def test_find_records_only_returns_cancellations(client, temp_db):
 def test_find_records_below_threshold_is_none(client, temp_db):
     from app import server
 
-    today = date.today().isoformat()
+    dag = (date.today() - timedelta(days=1)).isoformat()
     conn = temp_db.get_conn()
     conn.execute(
         """INSERT INTO trip_cancellations
            (trip_id, service_date, route_id, start_time, first_seen, last_seen)
            VALUES ('c1', ?, 'TESTROUTE', '08:00:00', 0, 0)""",
-        (today,),
+        (dag,),
     )
     conn.commit()
     conn.close()
@@ -64,24 +64,24 @@ def test_find_records_splits_by_operator(client, temp_db, monkeypatch):
     monkeypatch.setitem(server._index.routes, "ROUTE_K", {"short_name": "1", "operator": "Keolis"})
     monkeypatch.setitem(server._index.routes, "ROUTE_T", {"short_name": "2", "operator": "Transdev"})
 
-    today = date.today().isoformat()
+    dag = (date.today() - timedelta(days=1)).isoformat()
     conn = temp_db.get_conn()
     for i in range(60):
         conn.execute(
             "INSERT INTO trips_ran_daily (service_date, trip_id, route_id) VALUES (?, ?, 'ROUTE_K')",
-            (today, f"k-ran{i}"),
+            (dag, f"k-ran{i}"),
         )
     for i in range(40):
         conn.execute(
             """INSERT INTO trip_cancellations
                (trip_id, service_date, route_id, start_time, first_seen, last_seen)
                VALUES (?, ?, 'ROUTE_K', '08:00:00', 0, 0)""",
-            (f"k-canceled{i}", today),
+            (f"k-canceled{i}", dag),
         )
     for i in range(8):
         conn.execute(
             "INSERT INTO trips_ran_daily (service_date, trip_id, route_id) VALUES (?, ?, 'ROUTE_T')",
-            (today, f"t-ran{i}"),
+            (dag, f"t-ran{i}"),
         )
     conn.commit()
     conn.close()
@@ -106,21 +106,21 @@ def test_find_records_excludes_known_service_event(client, temp_db, monkeypatch)
     from app import server
 
     monkeypatch.setitem(server._index.routes, "ROUTE_K", {"short_name": "1", "operator": "Keolis"})
-    today = date.today().isoformat()
-    monkeypatch.setattr(records, "excluded_operator_dates", lambda: {(today, "Keolis")})
+    dag = (date.today() - timedelta(days=1)).isoformat()
+    monkeypatch.setattr(records, "excluded_operator_dates", lambda: {(dag, "Keolis")})
 
     conn = temp_db.get_conn()
     for i in range(60):
         conn.execute(
             "INSERT INTO trips_ran_daily (service_date, trip_id, route_id) VALUES (?, ?, 'ROUTE_K')",
-            (today, f"ran{i}"),
+            (dag, f"ran{i}"),
         )
     for i in range(40):
         conn.execute(
             """INSERT INTO trip_cancellations
                (trip_id, service_date, route_id, start_time, first_seen, last_seen)
                VALUES (?, ?, 'ROUTE_K', '08:00:00', 0, 0)""",
-            (f"canceled{i}", today),
+            (f"canceled{i}", dag),
         )
     conn.commit()
     conn.close()
@@ -140,14 +140,14 @@ def test_collector_outage_day_is_not_a_record(client, temp_db):
     het totaal de MIN_TRIPS_CANCELLATION-drempel ruimschoots."""
     from app import server
 
-    today = date.today().isoformat()
+    dag = (date.today() - timedelta(days=1)).isoformat()
     conn = temp_db.get_conn()
     for i in range(41):  # de echte 6-juli-situatie: 41 vervallen, 0 gereden
         conn.execute(
             """INSERT INTO trip_cancellations
                (trip_id, service_date, route_id, start_time, first_seen, last_seen)
                VALUES (?, ?, 'TESTROUTE', '08:00:00', 0, 0)""",
-            (f"canceled{i}", today),
+            (f"canceled{i}", dag),
         )
     conn.commit()
     conn.close()
@@ -156,4 +156,17 @@ def test_collector_outage_day_is_not_a_record(client, temp_db):
     result, _ = records.find_records(conn, server._index)
     conn.close()
 
+    assert result["cancellations"]["worst_all_time"] is None
+
+
+def test_lopende_dag_telt_niet_mee(client, temp_db):
+    from app import server
+
+    conn = temp_db.get_conn()
+    for i in range(60):
+        conn.execute("INSERT INTO trips_ran_daily (service_date, trip_id, route_id) VALUES (?, ?, 'TESTROUTE')",
+                     (date.today().isoformat(), f"ran{i}"))
+    conn.commit()
+    result, _ = records.find_records(conn, server._index)
+    conn.close()
     assert result["cancellations"]["worst_all_time"] is None

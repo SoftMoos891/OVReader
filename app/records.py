@@ -43,20 +43,20 @@ def _cancellation_daily(conn, index):
     cutoff = _history_cutoff()
     canceled_rows = conn.execute(
         "SELECT service_date, route_id, COUNT(*) AS cnt FROM trip_cancellations "
-        "WHERE service_date >= ? GROUP BY service_date, route_id",
-        (cutoff,),
+        "WHERE service_date >= ? AND service_date < ? GROUP BY service_date, route_id",
+        (cutoff, date.today().isoformat()),
     ).fetchall()
     ran_rows = conn.execute(
         """
         SELECT r.service_date, r.route_id, COUNT(*) AS cnt
         FROM trips_ran_daily r
-        WHERE r.service_date >= ? AND NOT EXISTS (
+        WHERE r.service_date >= ? AND r.service_date < ? AND NOT EXISTS (
             SELECT 1 FROM trip_cancellations c
             WHERE c.trip_id = r.trip_id AND c.service_date = r.service_date
         )
         GROUP BY r.service_date, r.route_id
         """,
-        (cutoff,),
+        (cutoff, date.today().isoformat()),
     ).fetchall()
 
     by_key = {}

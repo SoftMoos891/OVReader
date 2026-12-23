@@ -27,7 +27,7 @@ from pathlib import Path
 from flask import Flask, Response, jsonify, redirect, render_template, request
 
 from . import db, route_archief, trendalarm, tram_disruptions, uov_bericht
-from .collector import FETCH_INTERVAL_SECONDS
+from .collector import CANCELLATION_ALERT_THRESHOLD_PCT, FETCH_INTERVAL_SECONDS
 from .concession_mapping import TRANSDEV_TRAM
 from .road_situations import DEMONSTRATION_CAUSE, NEGLIGIBLE_SEVERITY, SEVERE_ROAD_TYPES, road_where
 
@@ -39,9 +39,6 @@ DATA_DIR = PROJECT_ROOT / "data"
 # /uitval-dashboard), consistent met de "basale" lite-scope.
 CHART_DAYS = 30
 
-# Vanaf welk uitvalpercentage (van vandaag, per vervoerder) de RSS-feed
-# hieronder een melding opneemt.
-CANCELLATION_ALERT_THRESHOLD_PCT = 6.0
 LITE_BASE_URL = "https://ovreader.dvznet.nl/lite"
 # RSS-links gaan naar de verkeerspagina van de DVZ Reader, die de melding in een
 # pop-up toont (ook als hij al voorbij is, via /lite/api/melding): wegsituaties sinds

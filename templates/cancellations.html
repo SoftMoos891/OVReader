@@ -702,7 +702,7 @@ function exportWeekTableCsv() {
     rowByOpWeek[op] = Object.fromEntries(perOp[op].map(w => [w.week, w]));
   });
 
-  const isoDate = d => d.toISOString().slice(0, 10);
+  const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const header = ['Week', 'Weekstart', 'Weekeind',
     ...operators.flatMap(op => [`${op} - uitgevallen`, `${op} - gereden`, `${op} - uitval%`])];
   const lines = [header.map(csvField).join(';')];
