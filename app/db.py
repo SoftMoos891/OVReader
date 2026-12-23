@@ -194,6 +194,8 @@ CREATE TABLE IF NOT EXISTS knmi_warnings (
     -- signaleren (waarschuwing is inmiddels ingegaan) voor een aparte
     -- "is begonnen"-RSS-melding, zie fetch_knmi_warnings_job().
     is_current INTEGER,
+    -- JSON: de lichtere kleur die eerder begint dan de ergste (of leeg), zie knmi_warnings.uitklappen().
+    eerder TEXT,
     last_updated INTEGER
 );
 
@@ -516,6 +518,8 @@ def _migrate(conn):
     knmi_warning_cols = {r["name"] for r in conn.execute("PRAGMA table_info(knmi_warnings)")}
     if "is_current" not in knmi_warning_cols:
         conn.execute("ALTER TABLE knmi_warnings ADD COLUMN is_current INTEGER")
+    if "eerder" not in knmi_warning_cols:
+        conn.execute("ALTER TABLE knmi_warnings ADD COLUMN eerder TEXT")
 
     rail_alert_cols = {r["name"] for r in conn.execute("PRAGMA table_info(rail_alerts)")}
     if "consequence_level" not in rail_alert_cols:

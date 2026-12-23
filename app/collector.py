@@ -1196,8 +1196,15 @@ def fetch_knmi_warnings_job():
                 timing = ""
             else:
                 timing = f" vanaf {format_active_from(w['active_from'])}"
+            # Een lichtere kleur die eerder begint: noemen, en het bericht daarover open laten staan.
+            eerder = None if w["is_current"] else w.get("eerder")
+            if eerder:
+                timing += f", {'nu' if eerder['is_current'] else 'eerst'} code {eerder['color_label'].lower()}"
+                active_guids.update({f"knmi-warning-{w['phenomenon_id']}-{eerder['color']}", f"knmi-warning-{w['phenomenon_id']}-{eerder['color']}-started"})
             title = f"Weerwaarschuwing: code {w['color_label'].lower()}{timing} ({w['phenomenon_label']})"
             body = w['description'] or w['header'] or w['phenomenon_label']
+            if eerder:
+                body = f"{'Nu' if eerder['is_current'] else 'Vanaf ' + format_active_from(eerder['active_from'])} geldt {'' if eerder['is_current'] else 'al '}code {eerder['color_label'].lower()}. {body}"
             prefix = "" if w["is_current"] else f"Geldt vanaf {format_active_from(w['active_from'])}. "
             description = f"{prefix}{body} Klik hier voor meer data.".strip()
             # Upsert i.p.v. INSERT OR IGNORE: de guid bevat geen tijdstip
@@ -1259,10 +1266,10 @@ def fetch_knmi_warnings_job():
             conn.execute(
                 """INSERT INTO knmi_warnings
                    (phenomenon_id, phenomenon_label, color, color_label,
-                    active_from, worst_at, header, description, is_current, last_updated)
+                    active_from, worst_at, header, description, is_current, eerder, last_updated)
                    VALUES (:phenomenon_id, :phenomenon_label, :color, :color_label,
-                           :active_from, :worst_at, :header, :description, :is_current, :now)""",
-                {**w, "is_current": int(w["is_current"]), "now": fetched_at},
+                           :active_from, :worst_at, :header, :description, :is_current, :eerder, :now)""",
+                {**w, "is_current": int(w["is_current"]), "eerder": json.dumps(w["eerder"]) if w.get("eerder") else None, "now": fetched_at},
             )
         conn.execute(
             """INSERT INTO knmi_fetch_status (id, last_success_at) VALUES (1, :now)

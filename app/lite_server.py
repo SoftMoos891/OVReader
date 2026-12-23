@@ -29,6 +29,7 @@ from flask import Flask, Response, jsonify, redirect, render_template, request
 from . import db, route_archief, trendalarm, tram_disruptions, uov_bericht
 from .collector import CANCELLATION_ALERT_THRESHOLD_PCT, FETCH_INTERVAL_SECONDS
 from .concession_mapping import TRANSDEV_TRAM
+from .knmi_warnings import uitklappen
 from .road_situations import DEMONSTRATION_CAUSE, NEGLIGIBLE_SEVERITY, SEVERE_ROAD_TYPES, road_where
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -414,20 +415,7 @@ def lite_api_weather_warnings():
     # i.p.v. bij de fetch opslaan, anders loopt een waarschuwing die pas om
     # bv. 09:00 morgen ingaat tot 30 minuten achter op de klok.
     now = datetime.now(timezone.utc)
-    warnings = [
-        {
-            "phenomenon_id": r["phenomenon_id"],
-            "phenomenon_label": r["phenomenon_label"],
-            "color": r["color"],
-            "color_label": r["color_label"],
-            "active_from": r["active_from"],
-            "is_current": datetime.fromisoformat(r["active_from"]) <= now,
-            "worst_at": r["worst_at"],
-            "header": r["header"],
-            "description": r["description"],
-        }
-        for r in rows
-    ]
+    warnings = uitklappen(rows, now)
     return jsonify({"warnings": warnings, "count": len(warnings)})
 
 

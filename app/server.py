@@ -18,6 +18,7 @@ from flask import (
 )
 
 from . import db, dienstregeling_wissel, records, tram_disruptions
+from .knmi_warnings import uitklappen
 from .service_events import events_in_range, excluded_operator_dates
 from .collector import DELAY_RETENTION_DAYS, FETCH_INTERVAL_SECONDS, RETENTION_DAYS
 from .gtfs_rt import UtrechtIndex
@@ -956,20 +957,7 @@ def api_weather_warnings():
     # nog niet zover is -- anders zou dat tot 30 minuten (de fetch-cyclus)
     # achterlopen op de klok.
     now = datetime.now(timezone.utc)
-    warnings = [
-        {
-            "phenomenon_id": r["phenomenon_id"],
-            "phenomenon_label": r["phenomenon_label"],
-            "color": r["color"],
-            "color_label": r["color_label"],
-            "active_from": r["active_from"],
-            "is_current": datetime.fromisoformat(r["active_from"]) <= now,
-            "worst_at": r["worst_at"],
-            "header": r["header"],
-            "description": r["description"],
-        }
-        for r in rows
-    ]
+    warnings = uitklappen(rows, now)
     return jsonify({"warnings": warnings, "count": len(warnings)})
 
 
