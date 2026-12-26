@@ -1,7 +1,9 @@
 """Ophalen en filteren van GTFS-Realtime feeds (OVapi/NDOV) tot alleen data
 die relevant is voor de provincie Utrecht."""
 import json
+import math
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import requests
@@ -9,6 +11,7 @@ from google.transit import gtfs_realtime_pb2
 
 from . import route_archief
 from .concession_mapping import TRANSDEV_TRAM
+from .ns_rail_alerts import _UTRECHT_RINGS, _in_utrecht
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -484,6 +487,36 @@ def _log_periode_telling(feed):
               f"communication {telling[1]}, impact {telling[2]}")
 
 
+# De provinciegrens in provincies.geojson is vereenvoudigd: een halte aan de rand (Leerdam,
+# Glasmuseum) valt er anders net buiten.
+GRENS_MARGE_M = 500
+
+
+@lru_cache(maxsize=8192)
+def _punt_in_provincie(lon, lat):
+    if _in_utrecht(lon, lat):
+        return True
+    kx, ky = 111320 * math.cos(math.radians(lat)), 110574
+    for ring in _UTRECHT_RINGS:
+        for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+            ax, ay = (x1 - lon) * kx, (y1 - lat) * ky
+            dx, dy = (x2 - x1) * kx, (y2 - y1) * ky
+            lengte = dx * dx + dy * dy
+            t = max(0, min(1, -(ax * dx + ay * dy) / lengte)) if lengte else 0
+            if math.hypot(ax + t * dx, ay + t * dy) <= GRENS_MARGE_M:
+                return True
+    return False
+
+
+def _halte_in_provincie(stop):
+    """De halte-index bevat ook haltes buiten de provincie, waar Utrechtse lijnen doorrijden.
+    Een halte zonder coördinaten telt mee: liever een melding te veel dan een gemist."""
+    try:
+        return _punt_in_provincie(float(stop["lon"]), float(stop["lat"]))
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def fetch_alerts(index: UtrechtIndex):
     """Geeft lijst van dicts terug met actuele storingen/meldingen binnen Utrecht."""
     feed, _raw = _fetch_feed(FEED_ALERTS)
@@ -505,10 +538,10 @@ def fetch_alerts(index: UtrechtIndex):
                 relevant = True
                 route_ids.add(rid)
             elif ie.stop_id and ie.stop_id in index.stops:
-                relevant = True
                 stop_ids.add(ie.stop_id)
-        if not relevant:
-            continue
+                # Een melding zonder lijn telt pas mee als minstens één halte in de provincie ligt
+                # (anders komt een RET-bus in Krimpen aan den IJssel binnen).
+                relevant = relevant or _halte_in_provincie(index.stops[ie.stop_id])
 
         def best_text(translated_string):
             if not translated_string.translation:
@@ -517,6 +550,10 @@ def fetch_alerts(index: UtrechtIndex):
                 if t.language in ("nl", "nl-NL"):
                     return t.text
             return translated_string.translation[0].text
+
+        # U-OV rijdt ook net over de grens (Vlist, Schoonhoven); hun eigen meldingen blijven.
+        if not relevant and not (stop_ids and best_text(alert.header_text).lstrip().upper().startswith("U-OV")):
+            continue
 
         # De feed geeft in de praktijk precies één active_period per alert
         # (zie onderzoek in ns_rail_alerts.py-achtige verkenning); bij meer
